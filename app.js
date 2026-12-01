@@ -147,7 +147,8 @@ function renderSearchInfo(){
     return;
   }
   if(info?.kind==='case-catalog'){
-    status.textContent='Saved Penn case catalog. Quotes and route calculations have separate dates. Current availability and all-in costs require confirmation.';
+    status.hidden=true;
+    status.textContent='';
     $('#report-data-date').textContent='Saved Penn case catalog';
     $('.report-heading p').textContent='Compare housing cost, campus commute and daily access.';
     $('.map-disclaimer').textContent='Census address-range locations and sampled OSM walking routes. Entrances require checking.';
