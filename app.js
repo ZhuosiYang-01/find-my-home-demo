@@ -1,7 +1,11 @@
+import {courseInventory,courseAccess,preferencePresets} from './course.js';
 import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js';
-import {initMap,updateMap,focusProperty,setMapMode,resetMap,fitHousingMap} from './map.js';
+import {initMap,updateMap,focusProperty,setMapMode,resetMap,fitHousingMap,setMapLayerVisibility} from './map.js';
 import {loadPOIs,nearestPOIs} from './pois.js';
 import {normalizeLiveCatalog} from './catalog.js';
+import {mountEnglishDatePicker} from './date-picker.js';
+
+mountEnglishDatePicker(document.querySelector('#move-in-picker'),document.querySelector('#move-in'));
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,9 +17,7 @@ function icon(name){return `<svg viewBox="0 0 24 24" fill="none" stroke="current
 function mountIcons(scope=document){scope.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));}
 mountIcons();
 
-const pagesDemo=location.hostname.endsWith('.github.io');
-const liveSite='https://blockwise-rental-lab.knowinglorikeet.chatgpt.site/';
-const state={profile:structuredClone(openSearchProfile),selectedId:null,compared:new Set(),sort:'fit',poi:null,view:'report',messages:[],showExcluded:false,map3d:true,catalog:[],searchInfo:null,mapOnly:true};
+const state={profile:structuredClone(openSearchProfile),selectedId:null,compared:new Set(),sort:'fit',poi:'all',view:'report',messages:[],showExcluded:false,map3d:true,catalog:[],searchInfo:null,mapOnly:true};
 const storage={get(k,fallback){try{return JSON.parse(localStorage.getItem(k))??fallback;}catch{return fallback;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}}};
 state.destination=normalizeDestination(storage.get('find-my-home-commute',null));
 let commuteRoutes={}, commuteBusy=false;
@@ -32,7 +34,8 @@ function commuteCatalog(){
 }
 
 async function lookupCommute(name,address){
-  const starts=(state.mapOnly?[]:state.catalog??properties).map(p=>[p.lng,p.lat]).filter(validCoordinates);
+  const starts=[...new Map((state.catalog??properties).map(p=>[[p.lng,p.lat].join(','),[p.lng,p.lat]]).filter(([,point])=>validCoordinates(point))).values()];
+  throw new Error('Changing commute destinations requires the separate backend. This static demo uses saved Penn routes.');
   const response=await fetch('/api/commute',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name,address,starts}),signal:AbortSignal.timeout(40000)
@@ -51,9 +54,8 @@ function applyCommute(destination,routes={}){
 }
 
 async function refreshCommute(){
-  if(pagesDemo)return;
   const current=state.destination, catalog=state.catalog;
-  if(state.mapOnly)return;
+  if(!state.catalog?.length)return;
   if(current===defaultDestination&&!(state.catalog||[]).some(p=>p.liveRoute?.destination?.join(',')!==current.coordinates.join(',')))return;
   try{
     const {routes,destination}=await lookupCommute(current.name,current.address);
@@ -113,9 +115,9 @@ function showCommuteSettings(){
     }
   };
 }
-let aiBusy=false,accessSnapshot=null;
+let aiBusy=false,accessSnapshot=null,courseSnapshot=null;
 let queuedSearch=null;
-fetch('./assets/poi-access.json').then(r=>r.ok?r.json():null).then(data=>{accessSnapshot=data;render();}).catch(()=>{});
+fetch('./assets/poi-access.json').then(r=>r.ok?r.json():null).then(data=>{if(!courseSnapshot)accessSnapshot=data;render();}).catch(()=>{});
 
 loadPOIs().catch(()=>{});
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4000);}
@@ -130,8 +132,8 @@ function row(p){const costNote=p.pending.find(x=>x.startsWith('All-in'))||p.pend
 <div class="property-walk"><small>Walk to destination*</small><strong>${walkingLabel(p)}</strong></div>
 <div class="property-evidence"><span class="pending-label">${icon('info')}Needs verification</span><button class="text-button" data-detail="${p.id}" title="${escape(costNote)}">Facts & sources ${icon('arrow')}</button></div></article>`;}
 
-function syncControls(){const p=state.profile;$('#brief-destination').textContent='To '+state.destination.name;$('#map-area').textContent=state.destination===defaultDestination?'University City':state.destination.name;$('#brief-budget').textContent=p.budget?'under '+money(p.budget):'no limit';$('#brief-furnished').textContent=p.furnished?'required':'optional';$('#brief-laundry').textContent=p.laundry?'required':'optional';$('#brief-walk').textContent=p.maxWalk?'within '+p.maxWalk+' min':'no limit';if($('#filters').hidden){$('#budget').value=p.budget||'';$('#housing-type').value=p.type;$('#max-walk').value=p.maxWalk??'';$('#furnished').value=String(p.furnished);$('#laundry').value=String(p.laundry);for(const [id,key] of [['occupancy','occupancy'],['move-in','moveIn'],['lease-months','leaseMonths'],['min-area','minArea'],['pets','pets'],['parking','parking'],['include-unverified','includeUnverified']])$('#'+id).value=String(p[key]??'');}$('#compare-count').textContent=state.compared.size;$('#compare-nav-count').textContent=state.compared.size;$('#compare-nav-count').hidden=!state.compared.size;}
-function render(){document.body.classList.toggle('map-only',state.mapOnly);result=evaluate(state.profile,accessSnapshot?.byOrigin||null,commuteCatalog());const rows=visible();if(!rows.some(p=>p.id===state.selectedId))state.selectedId=rows[0]?.id||null;syncControls();$('#results-summary').textContent=`${rows.length} ${state.searchInfo?'web candidates':'sample options'} have no known-condition conflict · sorted by ${state.sort==='fit'?(Object.values(state.profile.weights).some(Boolean)?'your priorities':'available results'):state.sort==='price'?'published cost':'walking time'}`;$('#verification-summary').textContent=`${result.matches.length} fully confirmed · ${result.needsVerification.length} need verification. Unknown fees are not zero.`;$('#property-list').innerHTML=rows.length?rows.map(row).join(''):`<div class="empty-state"><h3>No candidates pass the current checks.</h3><p>${state.profile.includeUnverified===false?'No saved option is fully confirmed. Include unverified options to review the outstanding checks.':state.searchInfo?'The search did not produce candidates that pass the known checks. Some source pages may be blocked or incomplete. Try a broader search or review excluded candidates.':'Try a higher budget, a longer walk, or another housing type. This saved case study is not a complete market inventory.'}</p><button class="primary" id="reset-brief">Reset brief</button></div>`;$('#excluded-toggle').textContent=`${state.showExcluded?'Hide':'Show'} homes outside your requirements (${result.excluded.length})`;$('#excluded-toggle').hidden=!result.excluded.length;$('#excluded-list').hidden=!state.showExcluded;$('#excluded-list').innerHTML=result.excluded.map(p=>`<div class="excluded-row"><button class="text-button" data-detail="${p.id}">${escape(p.name+' · '+p.unit)} · ${money(p.baseRent)}</button><span>${p.violations.map(escape).join(' ')}</span></div>`).join('');updateMap(rows,state.selectedId,state.poi,state.destination);renderSearchInfo();if(state.view==='compare')renderComparison();}
+function syncControls(){const p=state.profile;$('#brief-destination').textContent='To '+state.destination.name;$('#map-area').textContent=state.destination===defaultDestination?'University City':state.destination.name;$('#brief-budget').textContent=p.budget?'under '+money(p.budget):'no limit';$('#brief-furnished').textContent=p.furnished?'required':'optional';$('#brief-laundry').textContent=p.laundry?'required':'optional';$('#brief-walk').textContent=p.maxWalk?'within '+p.maxWalk+' min':'no limit';if($('#filters').hidden){$('#budget').value=p.budget||'';$('#budget-basis').value=p.budgetBasis||'unknown';$('#housing-type').value=p.type;$('#max-walk').value=p.maxWalk??'';$('#furnished').value=String(p.furnished);$('#laundry').value=String(p.laundry);for(const [id,key] of [['occupancy','occupancy'],['move-in','moveIn'],['lease-months','leaseMonths'],['min-area','minArea'],['pets','pets'],['parking','parking'],['include-unverified','includeUnverified']])$('#'+id).value=String(p[key]??'');}$('#compare-count').textContent=state.compared.size;$('#compare-nav-count').textContent=state.compared.size;$('#compare-nav-count').hidden=!state.compared.size;}
+function render(){document.body.classList.toggle('map-only',state.mapOnly);result=evaluate(state.profile,courseSnapshot?courseAccess(state.catalog||[]):accessSnapshot?.byOrigin||null,commuteCatalog());const rows=visible();if(!rows.some(p=>p.id===state.selectedId))state.selectedId=null;syncControls();$('#results-summary').textContent=`${rows.length} ${rows.length===1?'result':'results'} found`;$('#property-list').innerHTML=rows.length?rows.map(row).join(''):`<div class="empty-state"><h3>No candidates pass the current checks.</h3><p>${state.profile.includeUnverified===false?'No saved option is fully confirmed. Include unverified options to review the outstanding checks.':state.searchInfo?'The search did not produce candidates that pass the known checks. Some source pages may be blocked or incomplete. Try a broader search or review excluded candidates.':'Try a higher budget, a longer walk, or another housing type. This saved case study is not a complete market inventory.'}</p><button class="primary" id="reset-brief">Reset brief</button></div>`;$('#excluded-toggle').textContent=`${state.showExcluded?'Hide':'Show'} homes outside your requirements (${result.excluded.length})`;$('#excluded-toggle').hidden=!result.excluded.length;$('#excluded-list').hidden=!state.showExcluded;$('#excluded-list').innerHTML=result.excluded.map(p=>`<div class="excluded-row"><button class="text-button" data-detail="${p.id}">${escape(p.name+' · '+p.unit)} · ${money(p.baseRent)}</button><span>${p.violations.map(escape).join(' ')}</span></div>`).join('');updateMap(rows,state.selectedId,state.poi,state.destination);renderSearchInfo();if(state.view==='compare')renderComparison();}
 function toggleFilters(open){const target=open??$('#filters').hidden;if(target&&$('#filters').hidden)syncControls();$('#filters').hidden=!target;$('#filter-toggle').setAttribute('aria-expanded',String(target));if(target)$('#budget').focus();}
 let renderedSearchInfo;
 function renderSearchInfo(){
@@ -141,7 +143,15 @@ function renderSearchInfo(){
   $('.report-heading h1').textContent=state.mapOnly?'Explore nearby apartments':'Your next chapter, mapped.';
   if(state.mapOnly){
     $('.report-heading p').textContent='Apply filters or describe your search in chat to build a report.';
-    $('.map-disclaimer').textContent='Apartment locations are based on published addresses. Map © OpenStreetMap contributors.';
+    $('.map-disclaimer').textContent='Apartment locations use published addresses. POIs: OSM + SEPTA via OpenDataPhilly. Map © OpenStreetMap contributors.';
+    return;
+  }
+  if(info?.kind==='case-catalog'){
+    status.textContent='Saved Penn case catalog. Quotes and route calculations have separate dates. Current availability and all-in costs require confirmation.';
+    $('#report-data-date').textContent='Saved Penn case catalog';
+    $('.report-heading p').textContent='Compare housing cost, campus commute and daily access.';
+    $('.map-disclaimer').textContent='Census address-range locations and sampled OSM walking routes. Entrances require checking.';
+    $('#live-search-evidence').replaceChildren();$('#live-search-evidence').hidden=true;
     return;
   }
   if(info){
@@ -151,12 +161,12 @@ function renderSearchInfo(){
     $('#report-data-date').textContent='Web research · '+checked;
     $('.report-heading p').textContent='Current web-sourced rental candidates, with evidence and uncertainty.';
     $('#data-button').innerHTML='View research sources'+icon('arrow');
-    $('.map-disclaimer').innerHTML='Map and POIs: OpenStreetMap snapshot. Routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">FOSSGIS OSRM</a>. Address-geocoded locations; entrances unverified. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>';
+    $('.map-disclaimer').innerHTML='POIs: OpenStreetMap + SEPTA via OpenDataPhilly. Routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">FOSSGIS OSRM</a>. Address-geocoded locations; entrances unverified. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>';
   }else{
     $('#report-data-date').textContent='Saved case study · November 2, 2026';
     $('.report-heading p').textContent='Housing research around the University of Pennsylvania.';
     $('#data-button').innerHTML='A dated snapshot, openly sourced'+icon('arrow');
-    $('.map-disclaimer').innerHTML='Map and POIs: OpenStreetMap snapshot. Routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">FOSSGIS OSRM</a>. Sample housing coordinates; entrances unverified. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>';
+    $('.map-disclaimer').innerHTML='POIs: OpenStreetMap + SEPTA via OpenDataPhilly. Routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">FOSSGIS OSRM</a>. Sample housing coordinates; entrances unverified. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>';
   }
   if(renderedSearchInfo===info)return;
   renderedSearchInfo=info;
@@ -179,15 +189,16 @@ function setPanel(panel){document.body.classList.toggle('mobile-chat',panel==='c
 function addMessage(role,text,changes=[]){state.messages.push({role,text,changes});const node=document.createElement('div');node.className='message '+role;node.innerHTML=`<div class="message-header"><span class="avatar">${role==='user'?'Y':icon('building')}</span>${role==='user'?'You':'Find My Home'}</div><div class="message-body">${escape(text)}</div>${changes.length?`<div class="message-changes">${icon('check')} ${changes.map(escape).join(' · ')}</div>`:''}`;$('#messages').appendChild(node);$('#messages').scrollTop=$('#messages').scrollHeight;}
 function showDialog(html){$('#detail-content').innerHTML=html;$('#detail-dialog').showModal();}
 function closeDialog(){if($('#detail-dialog').open)$('#detail-dialog').close();}
-function showDetails(id){const p=result.all.find(x=>x.id===id);if(!p)return;state.selectedId=id;render();focusProperty(p);showDialog(`<h2 id="detail-title">${escape(p.name)}</h2><p class="detail-subtitle">${escape(p.unit)} · ${typeLabel(p)}<br>${escape(p.address)}</p><dl class="detail-facts"><div><dt>Published starting amount</dt><dd>${money(p.baseRent)}*</dd></div><div><dt>All-in monthly cost</dt><dd>Unverified</dd></div><div><dt>Walk to ${escape(state.destination.name)}</dt><dd>${walkingLabel(p)}*</dd></div><div><dt>Furniture</dt><dd>${p.furnished===true?'Documented':'Unverified'}</dd></div><div><dt>In-unit washer / dryer</dt><dd>${p.inUnitLaundry===true?'Documented':'Unverified'}</dd></div><div><dt>Advertised availability</dt><dd>${escape(dateLabel(p.availableDate))}</dd></div></dl><p class="detail-notice">${p.violations.length?'Outside current requirements: '+p.violations.map(escape).join(' '):'Needs verification. '+escape(p.pending[0]||'Current price and availability require checking.')}</p><h3>What the sources tell us</h3><ul>${p.dataNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><h3>Nearby places</h3><div class="detail-pois">${['grocery','pharmacy','park','gym','transit'].flatMap(k=>nearestPOIs(p,k,1).map(q=>`<span>${escape(q.name)} · ${q.distanceMeters} m straight line</span>`)).join('')||'POI data is loading. Reopen these details shortly.'}</div><p class="field-note">Straight-line distance is not walking distance. Ask chat for available walking-access calculations and sources.</p><h3>Evidence & uncertainty</h3><ul>${p.pending.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><div class="detail-sources">${p.sources.map((s,i)=>`<a href="${escape(s)}" target="_blank" rel="noopener noreferrer">Source ${i+1}: ${escape(new URL(s).hostname)} ↗</a>`).join('')}</div><p class="field-note">Research checked: ${escape(p.checkedAt||snapshotDate)}. ${p.sourceKind==='live-web-search'?'A fetched page is not confirmation of an available unit.':''} Area values may describe a floor-plan range, not the exact unit. Starting amounts can vary by lease term; some are installments.</p><div class="dialog-actions"><button class="primary" data-detail-compare="${p.id}">${state.compared.has(p.id)?'Remove from comparison':'Add to comparison'}</button><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(p.address)}&destination=${encodeURIComponent(state.destination.coordinates.join(','))}&travelmode=walking" target="_blank" rel="noopener noreferrer">Check walking route ↗</a></div>`);}
+function scoreDescription(p){return '<h3>Preference score</h3><p>'+Object.entries(p.scoreBreakdown||{}).map(([key,value])=>escape(key)+': '+(value.value===null?'unknown':Math.round(value.value)+'/100')+' (weight '+value.weight+')').join('; ')+'. Known-weight coverage: '+Math.round((p.scoreCoverage||0)*100)+'%.</p><p class="field-note">Fixed scales: cost (2500 minus monthly amount) / 15; campus walk 100 minus 3 times minutes; daily access 100 minus 5 times mean sampled POI minutes. Each score is limited to 0 to 100. An overall score is withheld if an active dimension is missing. This score does not establish eligibility.</p>';}
+function showDetails(id){const p=result.all.find(x=>x.id===id);if(!p)return;state.selectedId=id;render();focusProperty(p);showDialog(`<h2 id="detail-title">${escape(p.name)}</h2><p class="detail-subtitle">${escape(p.unit)} · ${typeLabel(p)}<br>${escape(p.address)}</p><dl class="detail-facts"><div><dt>Published starting amount</dt><dd>${money(p.baseRent)}*</dd></div><div><dt>All-in monthly cost</dt><dd>Unverified</dd></div><div><dt>Walk to ${escape(state.destination.name)}</dt><dd>${walkingLabel(p)}*</dd></div><div><dt>Furniture</dt><dd>${p.furnished===true?'Documented':'Unverified'}</dd></div><div><dt>In-unit washer / dryer</dt><dd>${p.inUnitLaundry===true?'Documented':'Unverified'}</dd></div><div><dt>Advertised availability</dt><dd>${escape(dateLabel(p.availableDate))}</dd></div></dl><p class="detail-notice">${p.violations.length?'Outside current requirements: '+p.violations.map(escape).join(' '):'Needs verification. '+escape(p.pending[0]||'Current price and availability require checking.')}</p><h3>What the sources tell us</h3><ul>${p.dataNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><h3>Nearby places</h3><div class="detail-pois">${['grocery','pharmacy','park','gym','transit'].flatMap(k=>nearestPOIs(p,k,1).map(q=>`<span>${escape(q.name)} · ${q.distanceMeters} m straight line</span>`)).join('')||'POI data is loading. Reopen these details shortly.'}</div><p class="field-note">Straight-line distance is not walking distance. Ask chat for available walking-access calculations and sources.</p>${scoreDescription(p)}<h3>Evidence & uncertainty</h3><ul>${p.pending.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><div class="detail-sources">${p.sources.map((s,i)=>`<a href="${escape(s)}" target="_blank" rel="noopener noreferrer">Source ${i+1}: ${escape(new URL(s).hostname)} ↗</a>`).join('')}</div><p class="field-note">Research checked: ${escape(p.checkedAt||snapshotDate)}. ${p.sourceKind==='live-web-search'?'A fetched page is not confirmation of an available unit.':''} Area values may describe a floor-plan range, not the exact unit. Starting amounts can vary by lease term; some are installments.</p><div class="dialog-actions"><button class="primary" data-detail-compare="${p.id}">${state.compared.has(p.id)?'Remove from comparison':'Add to comparison'}</button><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(p.address)}&destination=${encodeURIComponent(state.destination.coordinates.join(','))}&travelmode=walking" target="_blank" rel="noopener noreferrer">Check walking route ↗</a></div>`);}
 function renderComparison(){const rows=[...state.compared].map(id=>result.all.find(p=>p.id===id)).filter(Boolean);$('#comparison').innerHTML=rows.length?`<div class="comparison-wrap"><table class="comparison-table"><thead><tr><th scope="col">Your comparison</th>${rows.map(p=>`<th scope="col">${escape(p.name)}<p class="unit-line" style="color:#dfdfc9">${escape(p.unit)}</p></th>`).join('')}</tr></thead><tbody>${[
-['Housing type',p=>typeLabel(p)],['Published amount',p=>money(p.baseRent)+' /mo*'],['All-in cost',p=>'<span class="pending-text">Not verified</span>'],['Walk to destination',p=>walkingLabel(p)+'*'],['Furniture',p=>p.furnished===true?'Documented':'Needs checking'],['In-unit laundry',p=>p.inUnitLaundry===true?'Documented':'Needs checking'],['Advertised area',p=>p.areaSqft?p.areaSqft+' sq ft*':'Not confirmed'],['Grocery access',p=>{const a=accessSnapshot?.byOrigin?.[[p.lng,p.lat].join(',')]?.grocery;return a?escape(a.poiName)+' · '+Math.ceil(a.durationSeconds/60)+' min walk*':'Walking access unverified';}],['Preference score',p=>p.score===null?'Insufficient data':p.score+'/100'],['Requirements',p=>p.category==='excluded'?'<span class="pending-text">'+p.violations.map(escape).join(' ')+'</span>':'<span class="pending-text">Needs verification</span>'],['Evidence',p=>`<button class="text-button" data-detail="${p.id}">Read sources</button>`],['Selection',p=>`<button class="text-button" data-remove="${p.id}">Remove</button>`]
+['Housing type',p=>typeLabel(p)],['Published amount',p=>money(p.baseRent)+' /mo*'],['All-in cost',p=>'<span class="pending-text">Not verified</span>'],['Walk to destination',p=>walkingLabel(p)+'*'],['Furniture',p=>p.furnished===true?'Documented':'Needs checking'],['In-unit laundry',p=>p.inUnitLaundry===true?'Documented':'Needs checking'],['Advertised area',p=>p.areaSqft?p.areaSqft+' sq ft*':'Not confirmed'],['Grocery access',p=>{const a=(courseSnapshot?courseAccess(state.catalog||[]):accessSnapshot?.byOrigin)?.[[p.lng,p.lat].join(',')]?.grocery;return a?escape(a.poiName)+' · '+Math.ceil(a.durationSeconds/60)+' min walk*':'Walking access unverified';}],['Preference score',p=>p.score===null?'Insufficient data':p.score+'/100'],['Requirements',p=>p.category==='excluded'?'<span class="pending-text">'+p.violations.map(escape).join(' ')+'</span>':'<span class="pending-text">Needs verification</span>'],['Evidence',p=>`<button class="text-button" data-detail="${p.id}">Read sources</button>`],['Selection',p=>`<button class="text-button" data-remove="${p.id}">Remove</button>`]
 ].map(([label,fn])=>`<tr><th scope="row">${label}</th>${rows.map(p=>`<td>${fn(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="field-note">* Research time and source checks are shown in the report. Published starting amounts exclude unknown extras. POI walking access uses the nearest straight-line candidate, not necessarily the fastest walking destination. Preference scores omit missing POI routes and do not establish eligibility or all-in budget.</p>`:`<div class="empty-state"><h3>Choose a few places to compare.</h3><p>Select up to three homes in the report, then read their costs, walking times, and uncertainties side by side.</p><button class="primary" id="choose-homes">Browse homes</button></div>`;}
 function toggleCompare(id){if(state.compared.has(id))state.compared.delete(id);else if(state.compared.size<3)state.compared.add(id);else return toast('Compare up to three homes. Remove one to add another.');render();}
 function getSaved(){return storage.get('find-my-home-reports',[]);}
 function saveReport(){const saved=getSaved(),record={id:Date.now().toString(),savedAt:new Date().toISOString(),profile:structuredClone(state.profile),compared:[...state.compared],selectedId:state.selectedId,sort:state.sort,snapshotDate,catalog:state.catalog,searchInfo:state.searchInfo};saved.unshift(record);if(storage.set('find-my-home-reports',saved.slice(0,15)))toast('Report saved in this browser.');else toast('Storage is unavailable. Use Export data to keep a copy.');if(state.view==='saved')renderSaved();}
 function renderSaved(){const list=getSaved();$('#saved-list').innerHTML=list.length?list.map(r=>`<article class="saved-item"><div><h3>${escape(r.searchInfo?.location||'Penn housing report')}</h3><p>${new Date(r.savedAt).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})}<br>${r.profile.budget?money(r.profile.budget)+' budget':'No budget limit'} · ${r.profile.maxWalk||'Any'} min walk · ${r.profile.type==='any'?'Any layout':escape(r.profile.type)}</p></div><div class="saved-item-actions"><button class="text-button" data-restore="${r.id}">Open report ${icon('arrow')}</button><button class="text-button" data-delete="${r.id}">Delete</button></div></article>`).join(''):`<div class="empty-state"><h3>Keep a brief worth returning to.</h3><p>Save the current report to revisit your requirements and comparison in this browser.</p><button class="primary" id="save-current">Save current report</button></div>`;}
-function exportReport(){const payload={product:'Find My Home',generatedAt:new Date().toISOString(),snapshotDate:state.searchInfo?.searchedAt||snapshotDate,disclaimer:state.searchInfo?'Web-sourced candidates. Availability, unit details and all-in costs require confirmation.':dataDisclaimer,searchInfo:state.searchInfo,destination:state.destination,profile:state.profile,comparison:[...state.compared],results:visible(),excluded:result.excluded,conversation:state.messages};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='find-my-home-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Report data exported.');}
+function exportReport(){const payload={product:'Find My Home',generatedAt:new Date().toISOString(),snapshotDate:state.searchInfo?.searchedAt||snapshotDate,disclaimer:state.searchInfo?.kind==='case-catalog'?'Fixed Penn case catalog. Historical quotes and sampled walking results; availability and all-in costs unconfirmed.':state.searchInfo?'Web-sourced candidates. Availability, unit details and all-in costs require confirmation.':dataDisclaimer,searchInfo:state.searchInfo,destination:state.destination,profile:state.profile,comparison:[...state.compared],results:visible(),excluded:result.excluded,conversation:state.messages,toolTrace:state.trace||[]};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='find-my-home-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Report data exported.');}
 
 function showSearchProgress(mode){
   const discovery=mode==='discover';
@@ -197,7 +208,7 @@ function showSearchProgress(mode){
   $('#live-search-button').disabled=true;
   $('#retry-discovery').hidden=true;
   $('#discovery-status').hidden=true;
-  const label=discovery?'Searching for apartments near '+state.destination.name+'…':'Searching the web and matching apartments…';
+  const label=discovery?'Searching for apartments near '+state.destination.name+'…':courseSnapshot?'Evaluating saved housing evidence…':'Searching the web and matching apartments…';
   $('#search-progress').textContent=label;
   $('#search-progress').hidden=false;
   if(mode==='chat'){
@@ -285,14 +296,17 @@ async function readSearchReply(response,mode){
 }
 
 async function requestSearch(mode,message,profile=state.profile){
+  if(mode==='apply'&&courseSnapshot)return {catalog:courseInventory(courseSnapshot,state.destination),profile,searchInfo:{kind:'case-catalog',searchedAt:courseSnapshot.preparedAt,sources:[]},reply:'Saved housing data evaluated. Current availability and all-in costs remain unverified.'};
+  throw new Error('This GitHub Pages demo supports maps and saved-data filters. AI chat and live search require the separate backend.');
   const response=await fetch('/api/chat',{
     method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},
     body:JSON.stringify({
-      mode,message,profile,nearDestination:mode!=='chat',
+      mode:mode==='live'?'chat':mode,message,profile,nearDestination:mode!=='chat',
       destination:state.destination===defaultDestination?undefined:state.destination,
       selectedId:state.selectedId,
+      catalog:state.catalog.filter(home=>home.sourceKind==='live-web-search').map(({access,liveRoute,...home})=>home),
       history:mode==='chat'?state.messages.slice(-9,-1).map(({role,text})=>({role,text})):[],
-      catalog:mode==='chat'?commuteCatalog().filter(home=>!state.mapOnly||home.id===state.selectedId).map(({liveRoute,...home})=>home):undefined
+      sampleWalkMinutes:Object.fromEntries(commuteCatalog().map(home=>[home.id,home.walkMinutes]))
     }),
     signal:AbortSignal.timeout(280000)
   });
@@ -302,9 +316,10 @@ async function requestSearch(mode,message,profile=state.profile){
 }
 
 function applySearchReply(reply){
-  state.catalog=normalizeLiveCatalog(reply.catalog);
+  state.catalog=reply.catalog.map(home=>home.sourceKind==='course-catalog'?home:normalizeLiveCatalog([home])[0]).filter(Boolean);
   commuteRoutes={};
   state.searchInfo=reply.searchInfo;
+  state.trace=reply.trace||[];
   state.selectedId=null;
   state.compared=new Set(reply.compareIds||[]);
   state.profile={...openSearchProfile,...reply.profile};
@@ -315,6 +330,13 @@ function applySearchReply(reply){
 }
 
 async function discoverApartments(){
+  if(courseSnapshot){
+    state.catalog=courseInventory(courseSnapshot,state.destination);
+    state.searchInfo={kind:'case-catalog',searchedAt:courseSnapshot.preparedAt,sources:[]};
+    state.mapOnly=true;
+    state.selectedId=null;
+    render();fitHousingMap();if(state.destination!==defaultDestination)await refreshCommute();return;
+  }
   if(aiBusy)return;
   showSearchProgress('discover');
   state.catalog=[];
@@ -347,15 +369,6 @@ async function discoverApartments(){
 }
 
 async function submitChat(text, applyProfile=null){
-  if(pagesDemo){
-    if(!applyProfile){location.assign(liveSite);return;}
-    state.profile=applyProfile;
-    state.mapOnly=false;
-    setView('report');
-    render();
-    toggleFilters(false);
-    return;
-  }
   if(commuteBusy||!text.trim())return;
   if(aiBusy){
     queuedSearch={text,profile:applyProfile};
@@ -371,7 +384,7 @@ async function submitChat(text, applyProfile=null){
   try{
     const reply=await requestSearch(mode,text,applyProfile||state.profile);
     applySearchReply(reply);
-    state.mapOnly=false;
+    state.mapOnly=reply.needsClarification===true;
     $('#discovery-sources').replaceChildren();
     const mobileChat=document.body.classList.contains('mobile-chat');
     setView(reply.compareIds?.length?'compare':'report');
@@ -395,34 +408,48 @@ $$('.brief-toggle').forEach(b=>b.onclick=()=>{toggleFilters(true);$('#'+b.datase
 $('#filters').onsubmit=event=>{
   event.preventDefault();
   const number=id=>$('#'+id).value?Number($('#'+id).value):null;
-  const profile={...state.profile,budget:number('budget'),type:$('#housing-type').value,
+  const profile={...state.profile,budget:number('budget'),budgetBasis:$('#budget-basis').value,type:$('#housing-type').value,
     maxWalk:number('max-walk'),furnished:$('#furnished').value==='true',laundry:$('#laundry').value==='true',
     occupancy:$('#occupancy').value,moveIn:$('#move-in').value,leaseMonths:number('lease-months'),
     minArea:number('min-area'),pets:$('#pets').value==='true',parking:$('#parking').value==='true',
     includeUnverified:$('#include-unverified').value==='true'};
-  submitChat('Search live rental listings using the applied filters.',profile);
+  submitChat('Apply these conditions to the saved housing catalog.',profile);
 };
 
 $('#sort').onchange=e=>{state.sort=e.target.value;render();};$('#excluded-toggle').onclick=()=>{state.showExcluded=!state.showExcluded;$('#excluded-toggle').setAttribute('aria-expanded',String(state.showExcluded));render();};
 $$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));$$('[data-panel]').forEach(b=>b.onclick=()=>setPanel(b.dataset.panel));$('#compare-button').onclick=()=>setView('compare');$('#back-report').onclick=()=>setView('report');
 $('#map-3d').onclick=()=>{state.map3d=!state.map3d;$('#map-3d').setAttribute('aria-pressed',String(state.map3d));setMapMode(state.map3d);};$('#map-reset').onclick=()=>resetMap();$$('[data-poi]').forEach(b=>b.onclick=()=>{state.poi=b.dataset.poi==='none'?null:b.dataset.poi;$$('[data-poi]').forEach(x=>x.classList.toggle('active',x===b));updateMap(visible(),state.selectedId,state.poi);});
 $('#chat-form').onsubmit=e=>{e.preventDefault();submitChat($('#chat-input').value);};$('#chat-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submitChat(e.target.value);}};$$('[data-prompt]').forEach(b=>b.onclick=()=>submitChat(b.dataset.prompt));
-$('#live-search-button').onclick=()=>submitChat('Refresh current rental listings using the applied filters.',state.profile);
+$('#live-search-button').onclick=()=>submitChat('Search the current web for additional rental properties using my confirmed requirements.');
 $('#save-button').onclick=saveReport;$('#export-button').onclick=exportReport;$('#print-button').onclick=()=>window.print();$('#detail-close').onclick=closeDialog;$('#detail-dialog').onclick=e=>{if(e.target===$('#detail-dialog'))closeDialog();};
-function about(){showDialog(`<h2 id="detail-title">A closer look at the prototype</h2><p class="detail-subtitle">Find My Home · Interaction MVP</p><h3>What works today</h3><p>Adjust requirements in the brief or conversation, explore the map, compare properties, change preference weights, save reports in this browser, and export the research data.</p><h3>Where the data comes from</h3><p>${escape(state.searchInfo?'Current candidates come from a fresh web search and bounded source-page checks. Source links and check times are retained. Page retrieval does not confirm a currently available unit or an all-in price.':dataDisclaimer)}</p><h3>What the assistant can understand</h3><p>When configured, chat uses Gemini with tools for requirements, housing evidence, POIs and comparison. Otherwise a limited local intent parser is used. Try a budget, a walking limit, studio or one bedroom, furniture optional, cheaper, commute first, or compare top 3.</p><h3>What comes next</h3><p>Live source discovery and page checks are available through chat or Search live listings. Current availability, complete fee verification and exact building entrances still require checking. This prototype does not contact property managers.</p><div class="detail-notice">The map uses a real external basemap. Housing coordinates are sample data. POIs come from a named OpenStreetMap snapshot; public access and opening hours require checking. The solid route follows a saved OpenStreetMap walking-network calculation between those sample endpoints. It is not verified entrance-to-entrance navigation. Walking times elsewhere in the report remain from the original research snapshot.</div>`);}
+function about(){showDialog(`<h2 id="detail-title">A closer look at the prototype</h2><p class="detail-subtitle">Find My Home · Interaction MVP</p><h3>What works today</h3><p>Adjust requirements in the brief or conversation, explore the map, compare properties, change preference weights, save reports in this browser, and export the research data.</p><h3>Where the data comes from</h3><p>${escape(state.searchInfo?'Current candidates come from a fresh web search and bounded source-page checks. Source links and check times are retained. Page retrieval does not confirm a currently available unit or an all-in price.':dataDisclaimer)}</p><h3>What the assistant can understand</h3><p>When configured, chat uses Gemini with tools for requirements, housing evidence, POIs and comparison. Otherwise a limited local intent parser is used. Try a budget, a walking limit, studio or one bedroom, furniture optional, cheaper, commute first, or compare top 3.</p><h3>What comes next</h3><p>Live source discovery and page checks are available through chat or Search live listings. Current availability, complete fee verification and exact building entrances still require checking. This prototype does not contact property managers.</p><div class="detail-notice">The map uses a real external basemap. Saved catalog housing coordinates use Census address-range geocoding. POIs combine a named OpenStreetMap snapshot and official SEPTA stops linked by OpenDataPhilly; public access and opening hours require checking. The solid route follows a saved OpenStreetMap walking-network calculation between address-geocoded endpoints. It is not verified entrance-to-entrance navigation. Walking times elsewhere in the report remain from the original research snapshot.</div>`);}
 $('#about-button').onclick=about;$('#data-button').onclick=()=>state.searchInfo?$('#live-search-evidence').scrollIntoView({behavior:'smooth',block:'start'}):about();$('#evidence-help').onclick=about;$('#location-button').onclick=showCommuteSettings;
-document.addEventListener('click',e=>{const target=e.target.closest('button,input');if(!target)return;if(target.dataset.select){state.selectedId=target.dataset.select;render();focusProperty(result.all.find(p=>p.id===state.selectedId));}if(target.dataset.detail)showDetails(target.dataset.detail);if(target.dataset.compare)toggleCompare(target.dataset.compare);if(target.dataset.detailCompare){toggleCompare(target.dataset.detailCompare);target.textContent=state.compared.has(target.dataset.detailCompare)?'Remove from comparison':'Add to comparison';}if(target.dataset.remove)toggleCompare(target.dataset.remove);if(target.id==='reset-brief'){submitChat('Search without rental filters.',structuredClone(openSearchProfile));}if(target.id==='choose-homes')setView('report');if(target.id==='save-current')saveReport();if(target.dataset.restore){const r=getSaved().find(x=>x.id===target.dataset.restore);if(r&&!aiBusy&&!commuteBusy){state.mapOnly=false;$('#discovery-sources').replaceChildren();$('#discovery-status').hidden=true;state.catalog=Array.isArray(r.catalog)?normalizeLiveCatalog(r.catalog):null;state.searchInfo=r.searchInfo||null;state.profile={...defaultProfile,...structuredClone(r.profile)};state.compared=new Set(r.compared);state.selectedId=r.selectedId;state.sort=r.sort;$('#sort').value=state.sort;setView('report');render();refreshCommute();addMessage('agent','Saved report restored, including your requirements and comparison. Saved evidence and search time are restored; availability may have changed.');toast('Saved report opened.');}}if(target.dataset.delete){storage.set('find-my-home-reports',getSaved().filter(r=>r.id!==target.dataset.delete));renderSaved();toast('Saved report deleted from this browser.');}});
+document.addEventListener('click',e=>{const target=e.target.closest('button,input');if(!target)return;if(target.dataset.select){state.selectedId=target.dataset.select;render();focusProperty(result.all.find(p=>p.id===state.selectedId));}if(target.dataset.detail)showDetails(target.dataset.detail);if(target.dataset.compare)toggleCompare(target.dataset.compare);if(target.dataset.detailCompare){toggleCompare(target.dataset.detailCompare);target.textContent=state.compared.has(target.dataset.detailCompare)?'Remove from comparison':'Add to comparison';}if(target.dataset.remove)toggleCompare(target.dataset.remove);if(target.id==='reset-brief'){submitChat('Search without rental filters.',structuredClone(openSearchProfile));}if(target.id==='choose-homes')setView('report');if(target.id==='save-current')saveReport();if(target.dataset.restore){const r=getSaved().find(x=>x.id===target.dataset.restore);if(r&&!aiBusy&&!commuteBusy){state.mapOnly=false;$('#discovery-sources').replaceChildren();$('#discovery-status').hidden=true;state.catalog=Array.isArray(r.catalog)?r.catalog.map(home=>home.sourceKind==='course-catalog'?home:normalizeLiveCatalog([home])[0]).filter(Boolean):courseInventory(courseSnapshot,state.destination);state.searchInfo=r.searchInfo||null;state.profile={...defaultProfile,...structuredClone(r.profile)};state.compared=new Set(r.compared);state.selectedId=r.selectedId;state.sort=r.sort;$('#sort').value=state.sort;setView('report');render();refreshCommute();addMessage('agent','Saved report restored, including your requirements and comparison. Saved evidence and search time are restored; availability may have changed.');toast('Saved report opened.');}}if(target.dataset.delete){storage.set('find-my-home-reports',getSaved().filter(r=>r.id!==target.dataset.delete));renderSaved();toast('Saved report deleted from this browser.');}});
 
 initMap('map',id=>{state.selectedId=id;render();const el=document.querySelector(`[data-property="${id}"]`);el?.scrollIntoView({behavior:'smooth',block:'nearest'});});render();
 fitHousingMap();
-if(pagesDemo){
-  state.catalog=properties;
-  state.destination=defaultDestination;
-  state.mapOnly=false;
-  $('#location-button').onclick=()=>location.assign(liveSite);
-  render();
-}else{
-  discoverApartments();
+try{
+  const response=await fetch('./assets/housing-catalog.json');
+  if(!response.ok)throw new Error('Catalog unavailable');
+  courseSnapshot=await response.json();
+  await discoverApartments();
+}catch{
+  $('#discovery-status').hidden=false;
+  $('#discovery-message').textContent='The saved case catalog could not load. Reload to retry.';
 }
 
+
 window.findMyHome={getState:()=>({profile:structuredClone(state.profile),view:state.view,compared:[...state.compared],count:visible().length}),submitChat};
+
+for(const button of document.querySelectorAll('[data-preference]')){
+  button.onclick=()=>{
+    state.profile={...state.profile,weights:{...preferencePresets[button.dataset.preference]}};state.sort='fit';$('#sort').value='fit';
+    state.mapOnly=false;render();
+    addMessage('agent','Preference updated. Price '+state.profile.weights.price+'%, commute '+state.profile.weights.commute+'%, daily access '+state.profile.weights.amenities+'%.');
+  };
+}
+
+for(const [id,key] of [['toggle-map-homes','homes'],['toggle-map-pois','pois']]) {
+  const button=document.getElementById(id);
+  button.onclick=()=>{const enabled=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',String(enabled));button.textContent=(enabled?'Hide ':'Show ')+(key==='homes'?'homes':'POIs');setMapLayerVisibility({[key]:enabled});};
+}

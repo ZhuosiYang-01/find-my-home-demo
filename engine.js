@@ -32,7 +32,7 @@ export const defaultProfile = {
 
 export const openSearchProfile = {
   ...defaultProfile,
-  budget:null, furnished:false, laundry:false, maxWalk:null,
+  budget:null, budgetBasis:'unknown', accessRequirements:{}, furnished:false, laundry:false, maxWalk:null,
   weights:{price:0,commute:0,amenities:0}
 };
 
@@ -110,10 +110,11 @@ export function evaluate(profile = {}, accessByOrigin = null, catalog = properti
       if(item[key]===false)violations.push(key==='pets'?'Pets are not allowed.':'Parking is not available.');
       else if(item[key]!==true)pending.push(key==='pets'?'Pet eligibility, restrictions and fees need verification.':'Parking availability and monthly fees need verification.');
     }
+    const comparableMonthly=p.budgetBasis==='room'?(['per_person','per_bed'].includes(item.priceBasis)?item.advertisedAmount:null):item.monthlyKnown;
     if (isNumber(p.budget)) {
-      if(!isNumber(item.monthlyKnown))pending.push('Monthly rent and total recurring cost need verification.');
-      else if (item.monthlyKnown >= p.budget) violations.push(`Known monthly amount is not below ${money(p.budget)}.`);
-      else if (!item.allInVerified) pending.push(`All-in cost unverified; ${money(p.budget - item.monthlyKnown)} remains for undisclosed monthly costs.`);
+      if(!isNumber(comparableMonthly))pending.push('Monthly rent and total recurring cost need verification.');
+      else if (comparableMonthly >= p.budget) violations.push(`Known monthly amount is not below ${money(p.budget)}.`);
+      else if (!item.allInVerified) pending.push(`All-in cost unverified; ${money(p.budget - comparableMonthly)} remains for undisclosed monthly costs.`);
       else reasons.push(`Verified monthly cost is below ${money(p.budget)}.`);
     }
     if (p.furnished === true) {
@@ -133,17 +134,28 @@ export function evaluate(profile = {}, accessByOrigin = null, catalog = properti
     }
     if (item.status === 'waitlist') pending.push('Official source shows a waitlist; availability is unconfirmed.');
     if (item.status === 'needs-verification') pending.push('Current availability needs confirmation.');
-    const costs = isNumber(item.monthlyKnown)?Math.max(0,Math.min(100,(2500-item.monthlyKnown)/15)):null;
-    const commute = isNumber(item.walkMinutes)?Math.max(0,100-item.walkMinutes*3):null;
+    if(p.budgetBasis==='room'&&isNumber(p.budget)&&!['per_person','per_bed'].includes(item.priceBasis))pending.push('A per-room rate is required to compare your personal budget.');
     const access=accessByOrigin?.[[item.lng,item.lat].join(',')];
+    for(const [category,limit] of Object.entries(p.accessRequirements||{})){
+      const route=access?.[category];
+      if(!route||!isNumber(route.durationSeconds))pending.push(category+' walking access is unknown.');
+      else if(route.durationSeconds<=limit*60)reasons.push(category+' is reachable in '+Math.ceil(route.durationSeconds/60)+' minutes on a sampled route.');
+      else if(route.coverageComplete)violations.push(category+' exceeds '+limit+' minutes walking.');
+      else pending.push('No sampled '+category+' route is within '+limit+' minutes; other places may be untested.');
+    }
+    const costs = isNumber(comparableMonthly)?Math.max(0,Math.min(100,(2500-comparableMonthly)/15)):null;
+    const commute = isNumber(item.walkMinutes)?Math.max(0,100-item.walkMinutes*3):null;
     const mins = accessByOrigin?Object.values(access||{}).map(x=>x.durationSeconds/60).filter(isNumber):Object.values(item.amenities||{}).filter(isNumber);
     const amenities = mins.length?Math.max(0,100-(mins.reduce((a,b)=>a+b,0)/mins.length)*5):null;
     const weights = ['price','commute','amenities'].map(k=>Math.max(0,Number(p.weights[k])||0));
     const dimensions=[costs,commute,amenities];
     const totalWeight=dimensions.reduce((sum,value,i)=>sum+(value===null?0:weights[i]),0);
-    const score=totalWeight?Math.round(dimensions.reduce((sum,value,i)=>sum+(value===null?0:value*weights[i]),0)/totalWeight):null;
+    const completeScore=totalWeight===weights.reduce((sum,w)=>sum+w,0);
+    const score=totalWeight&&completeScore?Math.round(dimensions.reduce((sum,value,i)=>sum+(value===null?0:value*weights[i]),0)/totalWeight):null;
     const category = violations.length ? 'excluded' : pending.length ? 'needsVerification' : 'matches';
-    return {...item,score,reasons,pending,violations,category,
+    return {...item,score,scoreBreakdown:{
+      price:{value:costs,weight:weights[0]},commute:{value:commute,weight:weights[1]},amenities:{value:amenities,weight:weights[2]}
+    },scoreCoverage:weights.reduce((sum,w,i)=>sum+(dimensions[i]===null?0:w),0)/(weights.reduce((sum,w)=>sum+w,0)||1),reasons,pending,violations,category,
       scoreNote:accessByOrigin?'Preference score uses published amounts, sampled campus walking times and saved walking access to nearest straight-line POI candidates. Missing POI routes are omitted, not treated as zero. It does not verify eligibility or all-in budget.':'Preference score uses published amounts and illustrative POI times. It does not verify eligibility or all-in budget.'};
   }).sort((a,b)=>(b.score??-1)-(a.score??-1) || (a.baseRent??Infinity)-(b.baseRent??Infinity));
   return {matches:all.filter(x=>x.category==='matches'),needsVerification:all.filter(x=>x.category==='needsVerification'),excluded:all.filter(x=>x.category==='excluded'),all};
