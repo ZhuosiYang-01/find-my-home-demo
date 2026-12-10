@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#173d33"><meta name="description" content="Find My Home helps you compare housing costs, walking access and everyday amenities in one interactive rental report.">
   <title>Find My Home | Rental research, mapped</title>
-  <link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/maplibre-gl.css"><link rel="stylesheet" href="style.css">
-  <script src="assets/maplibre-gl.js" defer></script><script type="module" src="app.js?v=941e9ab30ac5"></script>
+  <link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=b00182778f53">
+  <script src="assets/maplibre-gl.js" defer></script><script type="module" src="app.js?v=b00182778f53"></script>
 </head>
 <body class="map-only">
 <a href="#report" class="skip-link">Skip to report</a>
@@ -51,7 +51,9 @@
           <div class="filter-action"><button class="primary" id="apply-filters" type="submit">Apply<span data-icon="arrow"></span></button></div>
         </div>
       </form>
-      <div id="search-progress" class="search-progress" role="status" hidden></div>
+      <div id="search-progress" class="search-progress" role="status" hidden><span id="search-progress-text"></span><button type="button" class="text-button" id="cancel-verification" hidden>Cancel check</button></div>
+      <details id="verification-failures" class="verification-failures" hidden><summary id="verification-failures-summary"></summary><ul id="verification-failures-list"></ul></details>
+      <details id="verification-warnings" class="verification-failures" hidden><summary id="verification-warnings-summary"></summary><ul id="verification-warnings-list"></ul></details>
       <div id="queued-search-status" class="field-note" role="status" hidden></div>
       <div id="discovery-status" class="discovery-status" role="status" hidden><span id="discovery-message"></span> <button class="text-button" id="retry-discovery" hidden>Retry</button></div>
       <div id="live-research-status" class="live-research-status" role="status" hidden></div>
@@ -60,7 +62,7 @@
           <div id="map" role="region" aria-label="Interactive housing map"></div>
           <div class="map-heading"><div class="map-title"><span data-icon="layers"></span><span><span id="map-area">University City</span><span class="map-subtitle">Explore the neighborhood</span></span></div><div class="map-layer-toggles" aria-label="Map layer visibility"><button id="toggle-map-homes" aria-pressed="true">Hide homes</button><button id="toggle-map-pois" aria-pressed="true">Hide POIs</button></div></div>
           <div class="map-controls"><button id="map-3d" aria-pressed="true">3D buildings</button><button id="map-reset" title="Reset map view" aria-label="Reset map view"><span data-icon="expand"></span></button></div>
-          
+
           <div class="poi-controls" aria-label="Show nearby amenities"><button data-poi="all" class="active">All POIs</button><button data-poi="grocery"><span data-icon="basket"></span>Groceries</button><button data-poi="park"><span data-icon="tree"></span>Parks</button><button data-poi="transit"><span data-icon="train"></span>Transit</button><button data-poi="pharmacy"><span data-icon="plus"></span>Pharmacies</button><button data-poi="gym"><span data-icon="gym"></span>Gyms</button></div>
           <span id="map-route-status" class="map-route-status" role="status">Loading walking route…</span>
           <span class="map-disclaimer">Map and POIs: OpenStreetMap snapshot. Routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">FOSSGIS OSRM</a>. Sample housing coordinates; unverified entrances. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></span>

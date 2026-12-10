@@ -1,5 +1,6 @@
-import {courseInventory,courseAccess,preferencePresets} from './course.js?v=941e9ab30ac5';
-import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js?v=941e9ab30ac5';
+import {courseInventory,courseAccess,preferencePresets} from './course.js?v=b00182778f53';
+import {createSupabaseTransport} from './supabase-queue.js';
+import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js?v=b00182778f53';
 import {initMap,updateMap,focusProperty,setMapMode,resetMap,fitHousingMap,setMapLayerVisibility} from './map.js';
 import {loadPOIs,nearestPOIs} from './pois.js';
 import {normalizeLiveCatalog} from './catalog.js';
@@ -35,15 +36,12 @@ function commuteCatalog(){
 
 async function lookupCommute(name,address){
   const starts=[...new Map((state.catalog??properties).map(p=>[[p.lng,p.lat].join(','),[p.lng,p.lat]]).filter(([,point])=>validCoordinates(point))).values()];
-  throw new Error('Changing commute destinations requires the separate backend. This website currently uses saved Penn routes.');
-  const response=await fetch('/api/commute',{
+  return apiJSON('/api/commute',{
     method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({name,address,starts}),signal:AbortSignal.timeout(40000)
   });
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||'The destination could not be saved.');
-  return data;
 }
+
 
 function applyCommute(destination,routes={}){
   state.destination=destination;
@@ -117,18 +115,176 @@ function showCommuteSettings(){
 }
 let aiBusy=false,accessSnapshot=null,courseSnapshot=null;
 let queuedSearch=null;
+let activeVerification=null;
+let requestGeneration=0;
+const backendConfiguration=fetch('./assets/runtime-config.json',{cache:'no-store'})
+  .then(response=>response.ok?response.json():{})
+  .catch(()=>({}));
+const cloudTransport=backendConfiguration.then(configuration=>configuration.transport==='supabase'?createSupabaseTransport(configuration):null);
+
+async function apiURL(path){
+  const configuration=await backendConfiguration;
+  const configured=String(configuration.apiBaseUrl||'').trim();
+  if(!configured){
+    if(location.hostname.endsWith('github.io')||location.protocol==='file:')throw new Error('Live website checking is not connected yet. An API backend address is required; saved prices will not be substituted.');
+    return path;
+  }
+  let base;
+  try{base=new URL(configured);}catch{throw new Error('The API backend address is invalid.');}
+  const local=['localhost','127.0.0.1','[::1]'].includes(base.hostname);
+  if((base.protocol!=='https:'&&!(local&&base.protocol==='http:'))||base.username||base.password||base.search||base.hash)throw new Error('The API backend must use HTTPS.');
+  return base.href.replace(/\/$/,'')+path;
+}
+
+async function apiJSON(path,options={}){
+  const cloud=await cloudTransport;
+  if(cloud)return cloud.apiJSON(path,{...options,onProgress:progress=>verificationProgress(progress)});
+  let response;
+  try{response=await fetch(await apiURL(path),options);}
+  catch(error){
+    if(error.name==='AbortError'||error.name==='TimeoutError'||error.message.includes('backend'))throw error;
+    throw new Error('The verification backend could not be reached. Check the connection and try Apply again.');
+  }
+  let data;
+  try{data=await response.json();}catch{throw new Error('The verification backend did not return a valid response. Check its deployment address.');}
+  if(!response.ok){
+    const message=typeof data.error==='string'?data.error:typeof data.detail==='string'?data.detail:'Website checking could not finish. Please try again.';
+    throw new Error(message);
+  }
+  return data;
+}
+
+function verificationProgress(progress={}){
+  const total=Number.isFinite(progress.total)?progress.total:0;
+  const completed=Number.isFinite(progress.completed)?progress.completed:0;
+  const verified=Number.isFinite(progress.verified)?progress.verified:0;
+  const failed=Number.isFinite(progress.failed)?progress.failed:0;
+  const stages={queued:'Waiting to start',waiting_for_worker:'Waiting for the local checking program to come online',checking:'Checking official websites',checking_sources:'Checking official websites',browser:'Inspecting availability and fee pages',matching:'Matching verified quotes',completed:'Official website checks finished'};
+  const stage=stages[progress.stage]||'Checking official websites';
+  const label=stage+(total?`: ${completed}/${total} buildings, ${verified} priced, ${failed} without a verified quote`:'…')+(progress.currentBuilding?'. '+progress.currentBuilding:'');
+  $('#search-progress-text').textContent=label;
+  const chatStatus=$('#chat-search-progress');
+  if(chatStatus)chatStatus.textContent=label;
+}
+
+function showVerificationFailures(failures=[]){
+  const panel=$('#verification-failures');
+  const list=$('#verification-failures-list');
+  list.replaceChildren();
+  const items=Array.isArray(failures)?failures:[];
+  panel.hidden=!items.length;
+  $('#verification-failures-summary').textContent=`${items.length} ${items.length===1?'building was':'buildings were'} not included. Review website check issues.`;
+  for(const failure of items){
+    const item=document.createElement('li');
+    item.textContent=(failure.name||failure.buildingName||failure.buildingId||'Property')+': '+(failure.reason||failure.error||'No official quote could be verified.');
+    list.append(item);
+  }
+}
+
+function showVerificationWarnings(warnings=[]){
+  const items=Array.isArray(warnings)?warnings:[];
+  const panel=$('#verification-warnings');
+  const list=$('#verification-warnings-list');
+  list.replaceChildren();
+  panel.hidden=!items.length;
+  $('#verification-warnings-summary').textContent=`${items.length} website check ${items.length===1?'note':'notes'} for included quotes`;
+  for(const warning of items){
+    const item=document.createElement('li');
+    item.textContent=(warning.name||warning.buildingName||warning.buildingId||'Property')+': '+(warning.reason||'Some website information still needs checking.');
+    list.append(item);
+  }
+}
+
+function verificationDelay(signal){
+  return new Promise((resolve,reject)=>{
+    if(signal.aborted){reject(new DOMException('Check cancelled.','AbortError'));return;}
+    const abort=()=>{clearTimeout(timer);reject(new DOMException('Check cancelled.','AbortError'));};
+    const timer=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve();},1500);
+    signal.addEventListener('abort',abort,{once:true});
+  });
+}
+
+async function stopVerification(reason='cancelled'){
+  const job=activeVerification;
+  if(!job)return;
+  job.reason=reason;
+  job.controller.abort();
+  if(job.id&&job.token){
+    await apiJSON('/api/verification-jobs/'+encodeURIComponent(job.id)+'/cancel',{
+      method:'POST',headers:{Authorization:'Bearer '+job.token},signal:AbortSignal.timeout(10000)
+    }).catch(()=>{});
+  }
+}
+
+async function requestVerification(profile,generation){
+  const job={controller:new AbortController(),reason:null};
+  activeVerification=job;
+  $('#cancel-verification').hidden=false;
+  $('#verification-failures').hidden=true;
+  $('#verification-warnings').hidden=true;
+  state.mapOnly=true;
+  state.selectedId=null;
+  render();
+  try{
+    const created=await apiJSON('/api/verification-jobs',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({profile,destination:state.destination}),
+      signal:AbortSignal.timeout(30000)
+    });
+    if(!created.id||!created.token)throw new Error('The backend did not create a trackable verification task.');
+    job.id=String(created.id);job.token=String(created.token);
+    if(job.controller.signal.aborted){await stopVerification(job.reason||'cancelled');throw new DOMException('Check cancelled.','AbortError');}
+    let pollingFailures=0;
+    for(;;){
+      if(job.controller.signal.aborted||generation!==requestGeneration)throw new DOMException('Check cancelled.','AbortError');
+      let status;
+      try{
+        status=await apiJSON('/api/verification-jobs/'+encodeURIComponent(job.id),{
+          headers:{Authorization:'Bearer '+job.token},
+          signal:AbortSignal.any([job.controller.signal,AbortSignal.timeout(20000)])
+        });
+        pollingFailures=0;
+      }catch(error){
+        if(job.controller.signal.aborted)throw error;
+        if(++pollingFailures>=3)throw error;
+        $('#search-progress-text').textContent='Reconnecting to the website check. Your task is still running…';
+        await verificationDelay(job.controller.signal);continue;
+      }
+      verificationProgress(status.progress);
+      if(status.status==='completed'){
+        if(!Array.isArray(status.catalog))throw new Error('The website check finished without a valid housing catalog.');
+        return {...status,profile:status.profile||profile,
+          reply:status.reply||'Official website checks finished. Only quotes verified in this run are included; review the stated lease terms and additional charges.',
+          searchInfo:{kind:'official-verification',searchedAt:status.completedAt||new Date().toISOString(),sources:[],...(status.searchInfo||{})}};
+      }
+      if(status.status==='failed')throw new Error(status.error||'Official website checking failed. No saved prices were substituted.');
+      if(status.status==='cancelled')throw new DOMException('Website checking was cancelled.','AbortError');
+      await verificationDelay(job.controller.signal);
+    }
+  }catch(error){
+    if(job.id&&!job.reason)await stopVerification('failed');
+    if(error.name==='AbortError'&&job.reason==='superseded')error.superseded=true;
+    throw error;
+  }finally{
+    if(activeVerification===job)activeVerification=null;
+    $('#cancel-verification').hidden=true;
+  }
+}
+
+$('#cancel-verification').onclick=()=>{queuedSearch=null;stopVerification();};
 fetch('./assets/poi-access.json').then(r=>r.ok?r.json():null).then(data=>{if(!courseSnapshot)accessSnapshot=data;render();}).catch(()=>{});
 
 loadPOIs().catch(()=>{});
 function toast(text){$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4000);}
-function typeLabel(p){return ({studio:'Studio','1b1b':p.sourceKind==='live-web-search'?'1 bedroom':'1 bed · 1 bath','2b':'2 bedrooms','3b':'3 bedrooms','4b':'4+ bedrooms'})[p.type]||'Layout unverified';}
+function typeLabel(p){return ({studio:'Studio','1b1b':['live-web-search','official-verification'].includes(p.sourceKind)?'1 bedroom':'1 bed · 1 bath','2b':'2 bedrooms','3b':'3 bedrooms','4b':'4+ bedrooms'})[p.type]||'Layout unverified';}
 function dateLabel(date){return date?new Date(date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'Availability unverified';}
 function floorplan(p){return `<div class="floorplan-thumb" aria-label="Illustrative floor plan"><svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 4h56v50H4zM4 39h23V4M27 23h33M43 23v31M27 39h16M9 9h13v20H9zM32 8h21v9H32zM47 31h8v16h-8zM8 44h12v6H8z"/><path d="M27 31v7m9-15h7M43 44v6" stroke="#e5dfcc" stroke-width="3"/></svg><small>DIAGRAM</small></div>`;}
 function visible(){let rows=[...result.matches,...(state.profile.includeUnverified===false?[]:result.needsVerification)];if(state.sort==='price')rows.sort((a,b)=>(a.baseRent??Infinity)-(b.baseRent??Infinity));else if(state.sort==='walk')rows.sort((a,b)=>(a.walkMinutes??Infinity)-(b.walkMinutes??Infinity));else rows.sort((a,b)=>(b.score??-1)-(a.score??-1));return rows;}
+function priceUnit(p){const person=p.priceScope==='per_person'?'person':p.priceScope==='per_bed'?'bed':'';if(p.billingPeriod==='installment')return (person?person+' / ':'')+'installment';if(p.priceBasis==='range')return (person?person+' / ':'')+'quoted range';if(person)return person+(p.billingPeriod==='monthly'?' / mo*':'');return Number.isFinite(p.baseRent)?'mo*':p.priceBasis==='installment'?'installment':p.priceBasis==='per_person'?'person':p.priceBasis==='per_bed'?'bed':'quoted rate';}
 function row(p){const costNote=p.pending.find(x=>x.startsWith('All-in'))||p.pending[0]||'Review the source';return `<article class="property-row ${p.id===state.selectedId?'selected':''}" data-property="${p.id}">
 <label class="property-check"><input type="checkbox" data-compare="${p.id}" ${state.compared.has(p.id)?'checked':''} aria-label="Compare ${escape(p.name+' '+p.unit)}"></label>${floorplan(p)}
 <div><button class="property-name" data-select="${p.id}">${escape(p.name)}</button><p class="unit-line">${typeLabel(p)} · ${p.furnished===true?'Furnished':p.furnished===false?'Unfurnished':'Furniture unverified'} · ${escape(p.unit)}</p><p class="property-address">${escape(p.address.split(',')[0])}${p.areaSqft?' · '+p.areaSqft+' sq ft*':''}</p></div>
-<div class="property-price"><small>${p.priceEvidence?.verified?'Official advertised price':'Published amount'}</small><strong>${money(p.baseRent??p.advertisedAmount)}${p.priceRangeMax&&p.priceRangeMax!==p.advertisedAmount?' to '+money(p.priceRangeMax):''}${Number.isFinite(p.baseRent)?'<span> /mo*</span>':p.advertisedAmount?'<span> /'+(p.priceBasis==='installment'?'installment':p.priceBasis==='per_person'?'person':'quoted rate')+'</span>':''}</strong><span class="amount-note">${p.fixedMonthlyQuote?'Published monthly total: $'+p.fixedMonthlyQuote.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'; usage charges extra':p.priceEvidence?.verified?'Utilities and additional fees not fully disclosed':'Extras unverified'}</span></div>
+<div class="property-price"><small>${p.priceEvidence?.verified?'Official advertised price':'Published amount'}</small><strong>${money(p.baseRent??p.advertisedAmount)}${p.priceRangeMax&&p.priceRangeMax!==p.advertisedAmount?' to '+money(p.priceRangeMax):''}${Number.isFinite(p.baseRent)||p.advertisedAmount?'<span> /'+priceUnit(p)+'</span>':''}</strong><span class="amount-note">${p.fixedMonthlyQuote?'Published monthly total: $'+p.fixedMonthlyQuote.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'; usage charges extra':p.priceEvidence?.verified?'Utilities and additional fees not fully disclosed':'Extras unverified'}</span></div>
 <div class="property-walk"><small>Walk to destination*</small><strong>${walkingLabel(p)}</strong></div>
 <div class="property-evidence"><span class="pending-label">${icon('info')}${p.priceEvidence?.verified?'Official price checked '+escape(p.priceEvidence.checkedAt):'Needs verification'}</span><button class="text-button" data-detail="${p.id}" title="${escape(costNote)}">Facts & sources ${icon('arrow')}</button></div></article>`;}
 
@@ -158,9 +314,10 @@ function renderSearchInfo(){
   if(info){
     const checked=new Date(info.searchedAt).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
     const unmapped=(state.catalog||[]).filter(p=>!Number.isFinite(p.lat)||!Number.isFinite(p.lng)).length;
-    status.textContent=`Web research checked ${checked}. This search covers a limited set of sources. Availability and all-in costs are unconfirmed.${unmapped?' '+unmapped+' candidates need an address check before mapping.':''}`;
-    $('#report-data-date').textContent='Web research · '+checked;
-    $('.report-heading p').textContent='Current web-sourced rental candidates, with evidence and uncertainty.';
+    const official=info.kind==='official-verification';
+    status.textContent=official?`Official prices checked ${checked}. Quotes apply to the stated lease terms; usage-based and undisclosed charges remain additional.`:`Web research checked ${checked}. This search covers a limited set of sources. Availability and all-in costs are unconfirmed.${unmapped?' '+unmapped+' candidates need an address check before mapping.':''}`;
+    $('#report-data-date').textContent=(official?'Official price check · ':'Web research · ')+checked;
+    $('.report-heading p').textContent=official?'Officially priced housing options, matched to your requirements.':'Current web-sourced rental candidates, with evidence and uncertainty.';
     $('#data-button').innerHTML='View research sources'+icon('arrow');
     $('.map-disclaimer').innerHTML='POIs: OpenStreetMap + SEPTA via OpenDataPhilly. Routes: <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener noreferrer">FOSSGIS OSRM</a>. Address-geocoded locations; entrances unverified. <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>';
   }else{
@@ -173,8 +330,8 @@ function renderSearchInfo(){
   renderedSearchInfo=info;
   const evidence=$('#live-search-evidence');evidence.replaceChildren();evidence.hidden=!info;
   if(!info)return;
-  const title=document.createElement('h3');title.textContent='Live search sources';evidence.append(title);
-  const note=document.createElement('p');note.textContent='Source-page access is recorded below. Readable pages can still contain outdated rates or community-level claims.';evidence.append(note);
+  const title=document.createElement('h3');title.textContent=info.kind==='official-verification'?'Official website evidence':'Live search sources';evidence.append(title);
+  const note=document.createElement('p');note.textContent=info.kind==='official-verification'?'Quote sources from this check are listed below. Read each offer for its unit, lease terms, rate basis and remaining fee questions.':'Source-page access is recorded below. Readable pages can still contain outdated rates or community-level claims.';evidence.append(note);
   for(const source of info.sources||[]){
     try{const url=new URL(source.url);if(url.protocol!=='https:')continue;
       const line=document.createElement('p'),link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=source.title||url.hostname;line.append(link,document.createTextNode(source.pageChecked?' · page retrieved':' · search source, page not verified'));evidence.append(line);
@@ -191,9 +348,9 @@ function addMessage(role,text,changes=[]){state.messages.push({role,text,changes
 function showDialog(html){$('#detail-content').innerHTML=html;$('#detail-dialog').showModal();}
 function closeDialog(){if($('#detail-dialog').open)$('#detail-dialog').close();}
 function scoreDescription(p){return '<h3>Preference score</h3><p>'+Object.entries(p.scoreBreakdown||{}).map(([key,value])=>escape(key)+': '+(value.value===null?'unknown':Math.round(value.value)+'/100')+' (weight '+value.weight+')').join('; ')+'. Known-weight coverage: '+Math.round((p.scoreCoverage||0)*100)+'%.</p><p class="field-note">Fixed scales: cost (2500 minus monthly amount) / 15; campus walk 100 minus 3 times minutes; daily access 100 minus 5 times mean sampled POI minutes. Each score is limited to 0 to 100. An overall score is withheld if an active dimension is missing. This score does not establish eligibility.</p>';}
-function showDetails(id){const p=result.all.find(x=>x.id===id);if(!p)return;state.selectedId=id;render();focusProperty(p);showDialog(`<h2 id="detail-title">${escape(p.name)}</h2><p class="detail-subtitle">${escape(p.unit)} · ${typeLabel(p)}<br>${escape(p.address)}</p><dl class="detail-facts"><div><dt>Published starting amount</dt><dd>${money(p.baseRent??p.advertisedAmount)}${p.priceBasis==='installment'?' per installment':p.priceBasis==='per_person'?' per person':''}*</dd></div><div><dt>All-in monthly cost</dt><dd>Unverified</dd></div><div><dt>Walk to ${escape(state.destination.name)}</dt><dd>${walkingLabel(p)}*</dd></div><div><dt>Furniture</dt><dd>${p.furnished===true?'Documented':'Unverified'}</dd></div><div><dt>In-unit washer / dryer</dt><dd>${p.inUnitLaundry===true?'Documented':'Unverified'}</dd></div><div><dt>Advertised availability</dt><dd>${escape(dateLabel(p.availableDate))}</dd></div></dl><p class="detail-notice">${p.violations.length?'Outside current requirements: '+p.violations.map(escape).join(' '):'Needs verification. '+escape(p.pending[0]||'Current price and availability require checking.')}</p><h3>What the sources tell us</h3><ul>${p.dataNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><h3>Nearby places</h3><div class="detail-pois">${['grocery','pharmacy','park','gym','transit'].flatMap(k=>nearestPOIs(p,k,1).map(q=>`<span>${escape(q.name)} · ${q.distanceMeters} m straight line</span>`)).join('')||'POI data is loading. Reopen these details shortly.'}</div><p class="field-note">Straight-line distance is not walking distance. Ask chat for available walking-access calculations and sources.</p>${scoreDescription(p)}<h3>Evidence & uncertainty</h3><ul>${p.pending.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><div class="detail-sources">${p.sources.map((s,i)=>`<a href="${escape(s)}" target="_blank" rel="noopener noreferrer">Source ${i+1}: ${escape(new URL(s).hostname)} ↗</a>`).join('')}</div><p class="field-note">Research checked: ${escape(p.checkedAt||snapshotDate)}. ${p.sourceKind==='live-web-search'?'A fetched page is not confirmation of an available unit.':''} Area values may describe a floor-plan range, not the exact unit. Starting amounts can vary by lease term; some are installments.</p><div class="dialog-actions"><button class="primary" data-detail-compare="${p.id}">${state.compared.has(p.id)?'Remove from comparison':'Add to comparison'}</button><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(p.address)}&destination=${encodeURIComponent(state.destination.coordinates.join(','))}&travelmode=walking" target="_blank" rel="noopener noreferrer">Check walking route ↗</a></div>`);}
+function showDetails(id){const p=result.all.find(x=>x.id===id);if(!p)return;state.selectedId=id;render();focusProperty(p);showDialog(`<h2 id="detail-title">${escape(p.name)}</h2><p class="detail-subtitle">${escape(p.unit)} · ${typeLabel(p)}<br>${escape(p.address)}</p><dl class="detail-facts"><div><dt>Published starting amount</dt><dd>${money(p.baseRent??p.advertisedAmount)} /${priceUnit(p)}</dd></div><div><dt>All-in monthly cost</dt><dd>Unverified</dd></div><div><dt>Walk to ${escape(state.destination.name)}</dt><dd>${walkingLabel(p)}*</dd></div><div><dt>Furniture</dt><dd>${p.furnished===true?'Documented':'Unverified'}</dd></div><div><dt>In-unit washer / dryer</dt><dd>${p.inUnitLaundry===true?'Documented':'Unverified'}</dd></div><div><dt>Advertised availability</dt><dd>${escape(dateLabel(p.availableDate))}</dd></div></dl><p class="detail-notice">${p.violations.length?'Outside current requirements: '+p.violations.map(escape).join(' '):'Needs verification. '+escape(p.pending[0]||'Current price and availability require checking.')}</p><h3>What the sources tell us</h3><ul>${p.dataNotes.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><h3>Nearby places</h3><div class="detail-pois">${['grocery','pharmacy','park','gym','transit'].flatMap(k=>nearestPOIs(p,k,1).map(q=>`<span>${escape(q.name)} · ${q.distanceMeters} m straight line</span>`)).join('')||'POI data is loading. Reopen these details shortly.'}</div><p class="field-note">Straight-line distance is not walking distance. Ask chat for available walking-access calculations and sources.</p>${scoreDescription(p)}<h3>Evidence & uncertainty</h3><ul>${p.pending.map(n=>`<li>${escape(n)}</li>`).join('')}</ul><div class="detail-sources">${p.sources.map((s,i)=>`<a href="${escape(s)}" target="_blank" rel="noopener noreferrer">Source ${i+1}: ${escape(new URL(s).hostname)} ↗</a>`).join('')}</div><p class="field-note">Research checked: ${escape(p.checkedAt||snapshotDate)}. ${p.sourceKind==='live-web-search'?'A fetched page is not confirmation of an available unit.':''} Area values may describe a floor-plan range, not the exact unit. Starting amounts can vary by lease term; some are installments.</p><div class="dialog-actions"><button class="primary" data-detail-compare="${p.id}">${state.compared.has(p.id)?'Remove from comparison':'Add to comparison'}</button><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(p.address)}&destination=${encodeURIComponent(state.destination.coordinates.join(','))}&travelmode=walking" target="_blank" rel="noopener noreferrer">Check walking route ↗</a></div>`);}
 function renderComparison(){const rows=[...state.compared].map(id=>result.all.find(p=>p.id===id)).filter(Boolean);$('#comparison').innerHTML=rows.length?`<div class="comparison-wrap"><table class="comparison-table"><thead><tr><th scope="col">Your comparison</th>${rows.map(p=>`<th scope="col">${escape(p.name)}<p class="unit-line" style="color:#dfdfc9">${escape(p.unit)}</p></th>`).join('')}</tr></thead><tbody>${[
-['Housing type',p=>typeLabel(p)],['Published amount',p=>money(p.baseRent??p.advertisedAmount)+(p.priceBasis==='installment'?' /installment*':p.priceBasis==='per_person'?' /person*':' /mo*')],['All-in cost',p=>'<span class="pending-text">Not verified</span>'],['Walk to destination',p=>walkingLabel(p)+'*'],['Furniture',p=>p.furnished===true?'Documented':'Needs checking'],['In-unit laundry',p=>p.inUnitLaundry===true?'Documented':'Needs checking'],['Advertised area',p=>p.areaSqft?p.areaSqft+' sq ft*':'Not confirmed'],['Grocery access',p=>{const a=(courseSnapshot?courseAccess(state.catalog||[]):accessSnapshot?.byOrigin)?.[[p.lng,p.lat].join(',')]?.grocery;return a?escape(a.poiName)+' · '+Math.ceil(a.durationSeconds/60)+' min walk*':'Walking access unverified';}],['Preference score',p=>p.score===null?'Insufficient data':p.score+'/100'],['Requirements',p=>p.category==='excluded'?'<span class="pending-text">'+p.violations.map(escape).join(' ')+'</span>':'<span class="pending-text">Needs verification</span>'],['Evidence',p=>`<button class="text-button" data-detail="${p.id}">Read sources</button>`],['Selection',p=>`<button class="text-button" data-remove="${p.id}">Remove</button>`]
+['Housing type',p=>typeLabel(p)],['Published amount',p=>money(p.baseRent??p.advertisedAmount)+' /'+priceUnit(p)],['All-in cost',p=>'<span class="pending-text">Not verified</span>'],['Walk to destination',p=>walkingLabel(p)+'*'],['Furniture',p=>p.furnished===true?'Documented':'Needs checking'],['In-unit laundry',p=>p.inUnitLaundry===true?'Documented':'Needs checking'],['Advertised area',p=>p.areaSqft?p.areaSqft+' sq ft*':'Not confirmed'],['Grocery access',p=>{const a=(courseSnapshot?courseAccess(state.catalog||[]):accessSnapshot?.byOrigin)?.[[p.lng,p.lat].join(',')]?.grocery;return a?escape(a.poiName)+' · '+Math.ceil(a.durationSeconds/60)+' min walk*':'Walking access unverified';}],['Preference score',p=>p.score===null?'Insufficient data':p.score+'/100'],['Requirements',p=>p.category==='excluded'?'<span class="pending-text">'+p.violations.map(escape).join(' ')+'</span>':'<span class="pending-text">Needs verification</span>'],['Evidence',p=>`<button class="text-button" data-detail="${p.id}">Read sources</button>`],['Selection',p=>`<button class="text-button" data-remove="${p.id}">Remove</button>`]
 ].map(([label,fn])=>`<tr><th scope="row">${label}</th>${rows.map(p=>`<td>${fn(p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="field-note">* Research time and source checks are shown in the report. Published starting amounts exclude unknown extras. POI walking access uses the nearest straight-line candidate, not necessarily the fastest walking destination. Preference scores omit missing POI routes and do not establish eligibility or all-in budget.</p>`:`<div class="empty-state"><h3>Choose a few places to compare.</h3><p>Select up to three homes in the report, then read their costs, walking times, and uncertainties side by side.</p><button class="primary" id="choose-homes">Browse homes</button></div>`;}
 function toggleCompare(id){if(state.compared.has(id))state.compared.delete(id);else if(state.compared.size<3)state.compared.add(id);else return toast('Compare up to three homes. Remove one to add another.');render();}
 function getSaved(){return storage.get('find-my-home-reports',[]);}
@@ -209,9 +366,10 @@ function showSearchProgress(mode){
   $('#live-search-button').disabled=true;
   $('#retry-discovery').hidden=true;
   $('#discovery-status').hidden=true;
-  const label=discovery?'Searching for apartments near '+state.destination.name+'…':courseSnapshot?'Evaluating saved housing evidence…':'Searching the web and matching apartments…';
-  $('#search-progress').textContent=label;
+  const label=discovery?'Searching for apartments near '+state.destination.name+'…':mode==='apply'?'Opening official websites to check current prices…':'Understanding your request…';
+  $('#search-progress-text').textContent=label;
   $('#search-progress').hidden=false;
+  $('#research-view').setAttribute('aria-busy','true');
   if(mode==='chat'){
     const node=document.createElement('p');
     node.id='chat-search-progress';
@@ -229,6 +387,7 @@ function finishSearchProgress(){
   $('#apply-filters').disabled=false;
   $('#live-search-button').disabled=false;
   $('#search-progress').hidden=true;
+  $('#research-view').setAttribute('aria-busy','false');
   $('#chat-search-progress')?.remove();
   const next=queuedSearch;
   queuedSearch=null;
@@ -247,7 +406,7 @@ function handleSearchProgress(event,mode){
   };
   const label=labels[event.stage];
   if(label){
-    $('#search-progress').textContent=label;
+    $('#search-progress-text').textContent=label;
     const chatStatus=$('#chat-search-progress');
     if(chatStatus)chatStatus.textContent=label;
   }
@@ -297,9 +456,9 @@ async function readSearchReply(response,mode){
 }
 
 async function requestSearch(mode,message,profile=state.profile){
-  if(mode==='apply'&&courseSnapshot)return {catalog:courseInventory(courseSnapshot,state.destination),profile,searchInfo:{kind:'case-catalog',searchedAt:courseSnapshot.preparedAt,sources:[]},reply:'Officially priced options evaluated. Check each quote date and lease term; usage-based fees are additional.'};
-  throw new Error('AI chat and live search are not connected on this website. Use Filters to refine your search.');
-  const response=await fetch('/api/chat',{
+  const generation=requestGeneration;
+  if(mode==='apply')return requestVerification(profile,generation);
+  const requestOptions={
     method:'POST',headers:{'Content-Type':'application/json',Accept:'application/x-ndjson'},
     body:JSON.stringify({
       mode:mode==='live'?'chat':mode,message,profile,nearDestination:mode!=='chat',
@@ -310,14 +469,24 @@ async function requestSearch(mode,message,profile=state.profile){
       sampleWalkMinutes:Object.fromEntries(commuteCatalog().map(home=>[home.id,home.walkMinutes]))
     }),
     signal:AbortSignal.timeout(280000)
-  });
-  const reply=await readSearchReply(response,mode);
+  };
+  const cloud=await cloudTransport;
+  const reply=cloud?await apiJSON('/api/chat',requestOptions):await readSearchReply(await fetch(await apiURL('/api/chat'),requestOptions),mode);
+  if(mode==='chat'&&!reply.needsClarification){
+    const verified=await requestVerification(reply.profile||profile,generation);
+    return {...reply,...verified,changes:reply.changes||[],trace:[...(reply.trace||[]),...(verified.trace||[])]};
+  }
+  if(reply.needsClarification)return {...reply,catalog:state.catalog};
   if(!Array.isArray(reply.catalog))throw new Error('The search did not return a new report. Try again.');
   return reply;
 }
 
 function applySearchReply(reply){
-  state.catalog=reply.catalog.map(home=>home.sourceKind==='course-catalog'?home:normalizeLiveCatalog([home])[0]).filter(Boolean);
+  state.catalog=reply.catalog.map(home=>{
+    if(home.sourceKind==='course-catalog')return home;
+    const normalized=normalizeLiveCatalog([home])[0];
+    return normalized&&home.sourceKind==='official-verification'?{...normalized,sourceKind:'official-verification'}:normalized;
+  }).filter(Boolean);
   commuteRoutes={};
   state.searchInfo=reply.searchInfo;
   state.trace=reply.trace||[];
@@ -374,17 +543,26 @@ async function submitChat(text, applyProfile=null){
   if(aiBusy){
     queuedSearch={text,profile:applyProfile};
     if(!applyProfile)$('#chat-input').value='';
-    $('#queued-search-status').textContent='Your latest request will start after the current search.';
+    const replace=Boolean(applyProfile&&activeVerification);
+    $('#queued-search-status').textContent=replace?'Stopping the previous check. Your latest conditions will start a new check.':'Your latest request will start after the current search.';
     $('#queued-search-status').hidden=false;
     if(!applyProfile)toast('Your request is queued.');
+    if(replace){requestGeneration++;stopVerification('superseded');}
     return;
   }
+  const generation=++requestGeneration;
   const mode=applyProfile?'apply':'chat';
+  state.mapOnly=true;
+  state.selectedId=null;
+  render();
   if(mode==='chat'){addMessage('user',text);$('#chat-input').value='';}
   showSearchProgress(mode);
   try{
     const reply=await requestSearch(mode,text,applyProfile||state.profile);
+    if(generation!==requestGeneration)return;
     applySearchReply(reply);
+    showVerificationFailures(reply.failures);
+    showVerificationWarnings(reply.warnings);
     state.mapOnly=reply.needsClarification===true;
     $('#discovery-sources').replaceChildren();
     const mobileChat=document.body.classList.contains('mobile-chat');
@@ -395,7 +573,8 @@ async function submitChat(text, applyProfile=null){
     toggleFilters(false);
     addMessage('agent',reply.reply,reply.changes||[]);
   }catch(error){
-    const message=error.name==='TimeoutError'?'The search timed out. Please try again.':error.message;
+    if(error.superseded||generation!==requestGeneration)return;
+    const message=error.name==='TimeoutError'?'The website check timed out. Please try Apply again.':error.name==='AbortError'?'Website checking was cancelled. No new report was published.':error.message;
     addMessage('agent',message);
     $('#discovery-message').textContent=message;
     $('#discovery-status').hidden=false;
@@ -414,7 +593,7 @@ $('#filters').onsubmit=event=>{
     occupancy:$('#occupancy').value,moveIn:$('#move-in').value,leaseMonths:number('lease-months'),
     minArea:number('min-area'),pets:$('#pets').value==='true',parking:$('#parking').value==='true',
     includeUnverified:$('#include-unverified').value==='true'};
-  submitChat('Apply these conditions to the saved housing catalog.',profile);
+  submitChat('Check official websites and apply these conditions.',profile);
 };
 
 $('#sort').onchange=e=>{state.sort=e.target.value;render();};$('#excluded-toggle').onclick=()=>{state.showExcluded=!state.showExcluded;$('#excluded-toggle').setAttribute('aria-expanded',String(state.showExcluded));render();};
@@ -430,7 +609,7 @@ document.addEventListener('click',e=>{const target=e.target.closest('button,inpu
 initMap('map',id=>{state.selectedId=id;render();const el=document.querySelector(`[data-property="${id}"]`);el?.scrollIntoView({behavior:'smooth',block:'nearest'});});render();
 fitHousingMap();
 try{
-  const response=await fetch('./assets/housing-catalog.json?v=941e9ab30ac5');
+  const response=await fetch('./assets/housing-catalog.json?v=b00182778f53');
   if(!response.ok)throw new Error('Catalog unavailable');
   courseSnapshot=await response.json();
   await discoverApartments();
@@ -444,9 +623,9 @@ window.findMyHome={getState:()=>({profile:structuredClone(state.profile),view:st
 
 for(const button of document.querySelectorAll('[data-preference]')){
   button.onclick=()=>{
-    state.profile={...state.profile,weights:{...preferencePresets[button.dataset.preference]}};state.sort='fit';$('#sort').value='fit';
-    state.mapOnly=false;render();
-    addMessage('agent','Preference updated. Price '+state.profile.weights.price+'%, commute '+state.profile.weights.commute+'%, daily access '+state.profile.weights.amenities+'%.');
+    const profile={...structuredClone(state.profile),weights:{...preferencePresets[button.dataset.preference]}};
+    state.sort='fit';$('#sort').value='fit';
+    submitChat('Recheck official websites with the updated ranking preference.',profile);
   };
 }
 
