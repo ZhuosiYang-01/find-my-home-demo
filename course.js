@@ -2,7 +2,8 @@ import {evaluate,defaultDestination} from './engine.js';
 export function courseInventory(snapshot,destination=defaultDestination){
   const sameDestination=destination.coordinates.join(',')===snapshot.destination?.coordinates.join(',');
   return (snapshot.buildings||[]).flatMap(building=>{
-    const offers=building.offers?.length?building.offers:[{
+    const published=building.officialOffers?.length?building.officialOffers:building.offers;
+    const offers=published?.length?published:[{
       id:building.id+'-lead',buildingId:building.id,name:building.name,
       unit:'Building lead, current offer unverified',address:building.address,
       sources:building.sources,type:'unknown',baseRent:null,monthlyKnown:null,
@@ -15,7 +16,8 @@ export function courseInventory(snapshot,destination=defaultDestination){
       liveRoute:sameDestination?building.commute:null,
       walkMinutes:sameDestination&&building.commute?Math.ceil(building.commute.duration/60):null,
       access:building.access||{},amenities:{},
-      checkedAt:offer.snapshotDate||snapshot.preparedAt,allInVerified:false
+      checkedAt:offer.snapshotDate||snapshot.preparedAt,allInVerified:false,
+      requiresOfficialPrice:snapshot.priceAudit?.policy==='official-price-required'
     }));
   });
 }

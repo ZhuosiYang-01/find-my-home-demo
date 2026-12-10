@@ -2127,7 +2127,45 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": [
+        {
+          "id": "standard-soho2-2027",
+          "buildingId": "penn-1",
+          "name": "the standard",
+          "address": "119 S 31st St, Philadelphia, PA 19104",
+          "unit": "The Soho 2",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": 2122.95,
+          "advertisedAmount": 2099,
+          "priceBasis": "per_person",
+          "furnished": "unknown",
+          "inUnitLaundry": "unknown",
+          "occupancy": "unknown",
+          "sources": [
+            "https://www.thestandardphiladelphia.com/price-calculator/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://www.thestandardphiladelphia.com/price-calculator/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 2099
+          },
+          "dataNotes": [
+            "Official calculator selection: Student, The Soho 2 Studio, private bedroom, annual term August 18, 2027 to July 28, 2028.",
+            "Base price $2,099; monthly concession -$24; activity $20; credit program $8.95; damage waiver $13.50; utility billing administration $5.50. Displayed total monthly price $2,122.95.",
+            "Student per-person installment pricing. Actual utility usage and eligibility for conditional programs need checking. No specific available unit is confirmed."
+          ],
+          "areaSqft": 362,
+          "fixedMonthlyQuote": 2122.95,
+          "leaseStart": "2027-08-18",
+          "leaseEnd": "2028-07-28"
+        }
+      ]
     },
     {
       "id": "penn-2",
@@ -3982,6 +4020,188 @@
           "priceBasis": "installment",
           "sourceKind": "course-catalog"
         }
+      ],
+      "officialOffers": [
+        {
+          "id": "accolade-s1",
+          "buildingId": "penn-2",
+          "name": "the accolade on chestnut",
+          "address": "3600 Chestnut St, Philadelphia, PA 19104",
+          "unit": "S1",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": 1847,
+          "advertisedAmount": 1837,
+          "priceBasis": "installment",
+          "furnished": true,
+          "inUnitLaundry": "unknown",
+          "occupancy": "whole",
+          "sources": [
+            "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 1837
+          },
+          "dataNotes": [
+            "Official private studio quote: $1,837 base rent per installment, $1,847 total monthly leasing price.",
+            "Annual term: August 16, 2026 to July 31, 2027. No specific available unit number is confirmed.",
+            "Total monthly leasing price excludes variable or usage-based charges and move-in or move-out charges."
+          ],
+          "areaSqft": 278,
+          "fixedMonthlyQuote": 1847,
+          "leaseStart": "2026-08-16",
+          "leaseEnd": "2027-07-31"
+        },
+        {
+          "id": "accolade-s2",
+          "buildingId": "penn-2",
+          "name": "the accolade on chestnut",
+          "address": "3600 Chestnut St, Philadelphia, PA 19104",
+          "unit": "S2",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": 1876,
+          "advertisedAmount": 1866,
+          "priceBasis": "installment",
+          "furnished": true,
+          "inUnitLaundry": "unknown",
+          "occupancy": "whole",
+          "sources": [
+            "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 1866
+          },
+          "dataNotes": [
+            "Official private studio quote: $1,866 base rent per installment, $1,876 total monthly leasing price.",
+            "Annual term: August 16, 2026 to July 31, 2027. No specific available unit number is confirmed.",
+            "Total monthly leasing price excludes variable or usage-based charges and move-in or move-out charges."
+          ],
+          "areaSqft": 309,
+          "fixedMonthlyQuote": 1876,
+          "leaseStart": "2026-08-16",
+          "leaseEnd": "2027-07-31"
+        },
+        {
+          "id": "accolade-s3",
+          "buildingId": "penn-2",
+          "name": "the accolade on chestnut",
+          "address": "3600 Chestnut St, Philadelphia, PA 19104",
+          "unit": "S3",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": 1876,
+          "advertisedAmount": 1866,
+          "priceBasis": "installment",
+          "furnished": true,
+          "inUnitLaundry": "unknown",
+          "occupancy": "whole",
+          "sources": [
+            "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 1866
+          },
+          "dataNotes": [
+            "Official private studio quote: $1,866 base rent per installment, $1,876 total monthly leasing price.",
+            "Annual term: August 16, 2026 to July 31, 2027. No specific available unit number is confirmed.",
+            "Total monthly leasing price excludes variable or usage-based charges and move-in or move-out charges."
+          ],
+          "areaSqft": 309,
+          "fixedMonthlyQuote": 1876,
+          "leaseStart": "2026-08-16",
+          "leaseEnd": "2027-07-31"
+        },
+        {
+          "id": "accolade-s4",
+          "buildingId": "penn-2",
+          "name": "the accolade on chestnut",
+          "address": "3600 Chestnut St, Philadelphia, PA 19104",
+          "unit": "S4",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": 1852,
+          "advertisedAmount": 1842,
+          "priceBasis": "installment",
+          "furnished": true,
+          "inUnitLaundry": "unknown",
+          "occupancy": "whole",
+          "sources": [
+            "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 1842
+          },
+          "dataNotes": [
+            "Official private studio quote: $1,842 base rent per installment, $1,852 total monthly leasing price.",
+            "Annual term: August 16, 2026 to July 31, 2027. No specific available unit number is confirmed.",
+            "Total monthly leasing price excludes variable or usage-based charges and move-in or move-out charges."
+          ],
+          "areaSqft": 284,
+          "fixedMonthlyQuote": 1852,
+          "leaseStart": "2026-08-16",
+          "leaseEnd": "2027-07-31"
+        },
+        {
+          "id": "accolade-s8",
+          "buildingId": "penn-2",
+          "name": "the accolade on chestnut",
+          "address": "3600 Chestnut St, Philadelphia, PA 19104",
+          "unit": "S8",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": 1847,
+          "advertisedAmount": 1837,
+          "priceBasis": "installment",
+          "furnished": true,
+          "inUnitLaundry": "unknown",
+          "occupancy": "whole",
+          "sources": [
+            "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://www.theaccoladeonchestnut.com/philadelphia/the-accolade-on-chestnut/student/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 1837
+          },
+          "dataNotes": [
+            "Official private studio quote: $1,837 base rent per installment, $1,847 total monthly leasing price.",
+            "Annual term: August 16, 2026 to July 31, 2027. No specific available unit number is confirmed.",
+            "Total monthly leasing price excludes variable or usage-based charges and move-in or move-out charges."
+          ],
+          "areaSqft": 269,
+          "fixedMonthlyQuote": 1847,
+          "leaseStart": "2026-08-16",
+          "leaseEnd": "2027-07-31"
+        }
       ]
     },
     {
@@ -5673,7 +5893,179 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": [
+        {
+          "id": "3737-den",
+          "buildingId": "penn-3",
+          "name": "3737 chestnut",
+          "address": "3737 Chestnut St, Philadelphia, PA 19104",
+          "unit": "One Bedroom Den | 898",
+          "type": "1b1b",
+          "baseRent": null,
+          "monthlyKnown": null,
+          "advertisedAmount": 3154,
+          "priceBasis": "range",
+          "furnished": "unknown",
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://korman3737.com/floor-plans/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://korman3737.com/floor-plans/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 3154
+          },
+          "dataNotes": [
+            "Official embedded RealPage leasing widget displays $3,154 to $4,154 and available options for this floor plan.",
+            "Widget default desired move-in date: December 11, 2026. Specific unit, lease term and selected monthly quote remain unconfirmed.",
+            "This is an advertised floor-plan range, not a selected unit price or an all-in cost."
+          ],
+          "areaSqft": 898,
+          "priceRangeMax": 4154
+        },
+        {
+          "id": "3737-micro-furnished",
+          "buildingId": "penn-3",
+          "name": "3737 chestnut",
+          "address": "3737 Chestnut St, Philadelphia, PA 19104",
+          "unit": "MicroSuite Furnished",
+          "type": "studio",
+          "baseRent": null,
+          "monthlyKnown": null,
+          "advertisedAmount": 3575,
+          "priceBasis": "range",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://korman3737.com/floor-plans/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://korman3737.com/floor-plans/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 3575
+          },
+          "dataNotes": [
+            "Official embedded RealPage leasing widget displays $3,575 to $3,585 and available options for this floor plan.",
+            "Widget default desired move-in date: December 11, 2026. Specific unit, lease term and selected monthly quote remain unconfirmed.",
+            "This is an advertised floor-plan range, not a selected unit price or an all-in cost."
+          ],
+          "areaSqft": 545,
+          "priceRangeMax": 3585
+        },
+        {
+          "id": "3737-two-bed",
+          "buildingId": "penn-3",
+          "name": "3737 chestnut",
+          "address": "3737 Chestnut St, Philadelphia, PA 19104",
+          "unit": "Two Bedroom | 1009",
+          "type": "2b",
+          "baseRent": null,
+          "monthlyKnown": null,
+          "advertisedAmount": 3675,
+          "priceBasis": "range",
+          "furnished": "unknown",
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://korman3737.com/floor-plans/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://korman3737.com/floor-plans/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 3675
+          },
+          "dataNotes": [
+            "Official embedded RealPage leasing widget displays $3,675 to $5,375 and available options for this floor plan.",
+            "Widget default desired move-in date: December 11, 2026. Specific unit, lease term and selected monthly quote remain unconfirmed.",
+            "This is an advertised floor-plan range, not a selected unit price or an all-in cost."
+          ],
+          "areaSqft": 1009,
+          "priceRangeMax": 5375
+        },
+        {
+          "id": "3737-den-furnished",
+          "buildingId": "penn-3",
+          "name": "3737 chestnut",
+          "address": "3737 Chestnut St, Philadelphia, PA 19104",
+          "unit": "One Bedroom Den Furnished",
+          "type": "1b1b",
+          "baseRent": null,
+          "monthlyKnown": null,
+          "advertisedAmount": 4910,
+          "priceBasis": "range",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://korman3737.com/floor-plans/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://korman3737.com/floor-plans/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 4910
+          },
+          "dataNotes": [
+            "Official embedded RealPage leasing widget displays $4,910 to $4,910 and available options for this floor plan.",
+            "Widget default desired move-in date: December 11, 2026. Specific unit, lease term and selected monthly quote remain unconfirmed.",
+            "This is an advertised floor-plan range, not a selected unit price or an all-in cost."
+          ],
+          "areaSqft": 898,
+          "priceRangeMax": 4910
+        },
+        {
+          "id": "3737-two-bed-furnished",
+          "buildingId": "penn-3",
+          "name": "3737 chestnut",
+          "address": "3737 Chestnut St, Philadelphia, PA 19104",
+          "unit": "Two Bedroom Furnished",
+          "type": "2b",
+          "baseRent": null,
+          "monthlyKnown": null,
+          "advertisedAmount": 5165,
+          "priceBasis": "range",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://korman3737.com/floor-plans/"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://korman3737.com/floor-plans/",
+            "checkedAt": "2026-12-10",
+            "scope": "floorplan",
+            "amount": 5165
+          },
+          "dataNotes": [
+            "Official embedded RealPage leasing widget displays $5,165 to $5,210 and available options for this floor plan.",
+            "Widget default desired move-in date: December 11, 2026. Specific unit, lease term and selected monthly quote remain unconfirmed.",
+            "This is an advertised floor-plan range, not a selected unit price or an all-in cost."
+          ],
+          "areaSqft": 1009,
+          "priceRangeMax": 5210
+        }
+      ]
     },
     {
       "id": "penn-4",
@@ -7616,7 +8008,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-5",
@@ -9219,7 +9612,8 @@
             39.951993
           ]
         ]
-      }
+      },
+      "officialOffers": []
     },
     {
       "id": "penn-6",
@@ -10614,7 +11008,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-7",
@@ -12121,7 +12516,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-8",
@@ -15024,7 +15420,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-9",
@@ -17327,7 +17724,8 @@
             39.951993
           ]
         ]
-      }
+      },
+      "officialOffers": []
     },
     {
       "id": "penn-10",
@@ -19326,7 +19724,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-11",
@@ -21541,7 +21940,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-12",
@@ -23400,7 +23800,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-13",
@@ -25483,7 +25884,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-14",
@@ -28139,7 +28541,8 @@
           "priceBasis": "per_person",
           "sourceKind": "course-catalog"
         }
-      ]
+      ],
+      "officialOffers": []
     },
     {
       "id": "penn-15",
@@ -31471,6 +31874,237 @@
           "priceBasis": "unknown",
           "sourceKind": "course-catalog"
         }
+      ],
+      "officialOffers": [
+        {
+          "id": "solo-studio-211",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "211",
+          "type": "studio",
+          "baseRent": 1535,
+          "monthlyKnown": 1535,
+          "advertisedAmount": 1535,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/studio--furnished"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/studio--furnished",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1535
+          },
+          "dataNotes": [
+            "Official furnished studio unit list shows this unit at $1,535 starting rent.",
+            "Unit 415 calculator: January 8, 2027 move-in, 12 months, $1,535 monthly rent. Other units show starting rates, not this calculated lease quote.",
+            "Utilities are not itemized. Application $50 per applicant, administration $99 and amenity $300 appear in the unit 415 calculator. These are not monthly rent."
+          ],
+          "availableDate": "2027-01-20"
+        },
+        {
+          "id": "solo-studio-343",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "343",
+          "type": "studio",
+          "baseRent": 1535,
+          "monthlyKnown": 1535,
+          "advertisedAmount": 1535,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/studio--furnished"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/studio--furnished",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1535
+          },
+          "dataNotes": [
+            "Official furnished studio unit list shows this unit at $1,535 starting rent.",
+            "Unit 415 calculator: January 8, 2027 move-in, 12 months, $1,535 monthly rent. Other units show starting rates, not this calculated lease quote.",
+            "Utilities are not itemized. Application $50 per applicant, administration $99 and amenity $300 appear in the unit 415 calculator. These are not monthly rent."
+          ],
+          "availableDate": "2027-06-08"
+        },
+        {
+          "id": "solo-studio-415",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "415",
+          "type": "studio",
+          "baseRent": 1535,
+          "monthlyKnown": 1535,
+          "advertisedAmount": 1535,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/studio--furnished"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/studio--furnished",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1535
+          },
+          "dataNotes": [
+            "Official furnished studio unit list shows this unit at $1,535 starting rent.",
+            "Unit 415 calculator: January 8, 2027 move-in, 12 months, $1,535 monthly rent. Other units show starting rates, not this calculated lease quote.",
+            "Utilities are not itemized. Application $50 per applicant, administration $99 and amenity $300 appear in the unit 415 calculator. These are not monthly rent."
+          ],
+          "availableDate": "2027-01-08",
+          "rateLeaseMonths": 12
+        },
+        {
+          "id": "solo-studio-442",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "442",
+          "type": "studio",
+          "baseRent": 1535,
+          "monthlyKnown": 1535,
+          "advertisedAmount": 1535,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/studio--furnished"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/studio--furnished",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1535
+          },
+          "dataNotes": [
+            "Official furnished studio unit list shows this unit at $1,535 starting rent.",
+            "Unit 415 calculator: January 8, 2027 move-in, 12 months, $1,535 monthly rent. Other units show starting rates, not this calculated lease quote.",
+            "Utilities are not itemized. Application $50 per applicant, administration $99 and amenity $300 appear in the unit 415 calculator. These are not monthly rent."
+          ],
+          "availableDate": "2027-05-15"
+        },
+        {
+          "id": "solo-1b-504",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "504",
+          "type": "1b1b",
+          "baseRent": 1725,
+          "monthlyKnown": 1725,
+          "advertisedAmount": 1725,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/1-bedroom%2c-1-bathroom-(furnished)"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/1-bedroom%2c-1-bathroom-(furnished)",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1725
+          },
+          "dataNotes": [
+            "Official furnished one-bedroom unit list shows this unit starting at $1,725.",
+            "Specific lease-term calculation and utility charges are not confirmed."
+          ],
+          "availableDate": "2026-12-25"
+        },
+        {
+          "id": "solo-1b-506",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "506",
+          "type": "1b1b",
+          "baseRent": 1725,
+          "monthlyKnown": 1725,
+          "advertisedAmount": 1725,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/1-bedroom%2c-1-bathroom-(furnished)"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/1-bedroom%2c-1-bathroom-(furnished)",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1725
+          },
+          "dataNotes": [
+            "Official furnished one-bedroom unit list shows this unit starting at $1,725.",
+            "Specific lease-term calculation and utility charges are not confirmed."
+          ],
+          "availableDate": "2027-02-22"
+        },
+        {
+          "id": "solo-1b-722",
+          "buildingId": "penn-15",
+          "name": "Solo On Chestnut 4233",
+          "address": "4233 Chestnut St, Philadelphia, PA 19104",
+          "unit": "722",
+          "type": "1b1b",
+          "baseRent": 1725,
+          "monthlyKnown": 1725,
+          "advertisedAmount": 1725,
+          "priceBasis": "whole_unit",
+          "furnished": true,
+          "inUnitLaundry": true,
+          "occupancy": "whole",
+          "sources": [
+            "https://live.solochestnut.com/floorplans/1-bedroom%2c-1-bathroom-(furnished)"
+          ],
+          "snapshotDate": "2026-12-10",
+          "allInVerified": false,
+          "priceEvidence": {
+            "verified": true,
+            "sourceUrl": "https://live.solochestnut.com/floorplans/1-bedroom%2c-1-bathroom-(furnished)",
+            "checkedAt": "2026-12-10",
+            "scope": "unit",
+            "amount": 1725
+          },
+          "dataNotes": [
+            "Official furnished one-bedroom unit list shows this unit starting at $1,725.",
+            "Specific lease-term calculation and utility charges are not confirmed."
+          ],
+          "availableDate": "2026-12-10"
+        }
       ]
     },
     {
@@ -33958,7 +34592,8 @@
           "priceBasis": "unknown",
           "sourceKind": "course-catalog"
         }
-      ]
+      ],
+      "officialOffers": []
     },
     {
       "id": "penn-17",
@@ -36437,7 +37072,8 @@
           "priceBasis": "unknown",
           "sourceKind": "course-catalog"
         }
-      ]
+      ],
+      "officialOffers": []
     },
     {
       "id": "penn-18",
@@ -39489,7 +40125,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-19",
@@ -41768,7 +42405,8 @@
           "priceBasis": "unknown",
           "sourceKind": "course-catalog"
         }
-      ]
+      ],
+      "officialOffers": []
     },
     {
       "id": "penn-20",
@@ -43671,7 +44309,8 @@
           ]
         ]
       },
-      "offers": []
+      "offers": [],
+      "officialOffers": []
     },
     {
       "id": "penn-21",
@@ -46249,7 +46888,8 @@
           "priceBasis": "unknown",
           "sourceKind": "course-catalog"
         }
-      ]
+      ],
+      "officialOffers": []
     }
   ],
   "preparedAt": "2026-11-29T05:05:25.067Z",
@@ -46262,5 +46902,12 @@
     ]
   },
   "poiSnapshotDate": "2026-11-05T00:21:11.683Z",
-  "method": "Census address-range geocoding; FOSSGIS OSRM walking; up to three nearest straight-line POIs per category are routed. Missing routes and untested POIs remain unknown."
+  "method": "Census address-range geocoding; FOSSGIS OSRM walking; up to three nearest straight-line POIs per category are routed. Missing routes and untested POIs remain unknown.",
+  "priceAudit": {
+    "checkedAt": "2026-12-10",
+    "policy": "official-price-required",
+    "method": "Manual official website and browser calculator audit",
+    "evidenceDirectory": "evaluation/official-price-checks-2026-12-10",
+    "notes": "Only audited quotes enter the recommendation list. Unchecked buildings remain map leads. This is a saved audit, not an automatic per-request verification."
+  }
 }

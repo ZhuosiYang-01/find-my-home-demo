@@ -158,7 +158,12 @@ export function evaluate(profile = {}, accessByOrigin = null, catalog = properti
     },scoreCoverage:weights.reduce((sum,w,i)=>sum+(dimensions[i]===null?0:w),0)/(weights.reduce((sum,w)=>sum+w,0)||1),reasons,pending,violations,category,
       scoreNote:accessByOrigin?'Preference score uses published amounts, sampled campus walking times and saved walking access to nearest straight-line POI candidates. Missing POI routes are omitted, not treated as zero. It does not verify eligibility or all-in budget.':'Preference score uses published amounts and illustrative POI times. It does not verify eligibility or all-in budget.'};
   }).sort((a,b)=>(b.score??-1)-(a.score??-1) || (a.baseRent??Infinity)-(b.baseRent??Infinity));
-  return {matches:all.filter(x=>x.category==='matches'),needsVerification:all.filter(x=>x.category==='needsVerification'),excluded:all.filter(x=>x.category==='excluded'),all};
+  const eligible=item=>!item.requiresOfficialPrice||item.priceEvidence?.verified===true
+    &&Number.isFinite(item.priceEvidence.amount)&&item.priceEvidence.amount>0
+    &&['unit','floorplan'].includes(item.priceEvidence.scope)
+    &&/^\d{4}-\d{2}-\d{2}$/.test(item.priceEvidence.checkedAt||'')
+    &&item.sources?.includes(item.priceEvidence.sourceUrl);
+  return {matches:all.filter(x=>eligible(x)&&x.category==='matches'),needsVerification:all.filter(x=>eligible(x)&&x.category==='needsVerification'),excluded:all.filter(x=>eligible(x)&&x.category==='excluded'),all};
 }
 
 /** Bounded demo parser. It understands selected phrases, not arbitrary requests. */
