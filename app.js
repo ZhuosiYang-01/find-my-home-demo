@@ -1,5 +1,5 @@
-import {courseInventory,courseAccess,preferencePresets} from './course.js';
-import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js';
+import {courseInventory,courseAccess,preferencePresets} from './course.js?v=941e9ab30ac5';
+import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js?v=941e9ab30ac5';
 import {initMap,updateMap,focusProperty,setMapMode,resetMap,fitHousingMap,setMapLayerVisibility} from './map.js';
 import {loadPOIs,nearestPOIs} from './pois.js';
 import {normalizeLiveCatalog} from './catalog.js';
@@ -430,7 +430,7 @@ document.addEventListener('click',e=>{const target=e.target.closest('button,inpu
 initMap('map',id=>{state.selectedId=id;render();const el=document.querySelector(`[data-property="${id}"]`);el?.scrollIntoView({behavior:'smooth',block:'nearest'});});render();
 fitHousingMap();
 try{
-  const response=await fetch('./assets/housing-catalog.json');
+  const response=await fetch('./assets/housing-catalog.json?v=941e9ab30ac5');
   if(!response.ok)throw new Error('Catalog unavailable');
   courseSnapshot=await response.json();
   await discoverApartments();
