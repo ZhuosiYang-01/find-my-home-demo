@@ -1,6 +1,6 @@
-import {courseInventory,courseAccess,preferencePresets} from './course.js?v=872c75aa2281';
-import {createSupabaseTransport} from './supabase-queue.js';
-import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js?v=872c75aa2281';
+import {courseInventory,courseAccess,preferencePresets} from './course.js?v=3500fe4901ec';
+import {createSupabaseTransport} from './supabase-queue.js?v=3500fe4901ec';
+import {properties,defaultProfile,openSearchProfile,defaultDestination,normalizeDestination,validCoordinates,evaluate,dataDisclaimer,snapshotDate} from './engine.js?v=3500fe4901ec';
 import {initMap,updateMap,focusProperty,setMapMode,resetMap,fitHousingMap,setMapLayerVisibility} from './map.js';
 import {loadPOIs,nearestPOIs} from './pois.js';
 import {normalizeLiveCatalog} from './catalog.js';
@@ -609,7 +609,7 @@ document.addEventListener('click',e=>{const target=e.target.closest('button,inpu
 initMap('map',id=>{state.selectedId=id;render();const el=document.querySelector(`[data-property="${id}"]`);el?.scrollIntoView({behavior:'smooth',block:'nearest'});});render();
 fitHousingMap();
 try{
-  const response=await fetch('./assets/housing-catalog.json?v=872c75aa2281');
+  const response=await fetch('./assets/housing-catalog.json?v=3500fe4901ec');
   if(!response.ok)throw new Error('Catalog unavailable');
   courseSnapshot=await response.json();
   await discoverApartments();

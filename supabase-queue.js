@@ -3,7 +3,6 @@ const isObject=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const cancelled=()=>new DOMException('The request was cancelled.','AbortError');
 const friendlyErrors={
   worker_offline:'The website-checking worker is offline. Start the local worker, then try Apply again.',
-  user_hourly_limit:'You have reached the hourly check limit. Please try again later.',
   global_daily_limit:'The website has reached its daily check limit. Please try again tomorrow.',
   queue_full:'The website-checking queue is full. Wait for an active check to finish, then try again.'
 };
