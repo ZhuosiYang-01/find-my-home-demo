@@ -110,7 +110,7 @@ export function evaluate(profile = {}, accessByOrigin = null, catalog = properti
       if(item[key]===false)violations.push(key==='pets'?'Pets are not allowed.':'Parking is not available.');
       else if(item[key]!==true)pending.push(key==='pets'?'Pet eligibility, restrictions and fees need verification.':'Parking availability and monthly fees need verification.');
     }
-    const comparableMonthly=p.budgetBasis==='room'?(['per_person','per_bed'].includes(item.priceBasis)?item.advertisedAmount:null):item.monthlyKnown;
+    const comparableMonthly=p.budgetBasis==='room'?(isNumber(item.roomMonthlyKnown)?item.roomMonthlyKnown:item.billingPeriod==='installment'||item.billingPeriod==='unknown'?null:['per_person','per_bed'].includes(item.priceBasis)?item.advertisedAmount:null):item.monthlyKnown;
     if (isNumber(p.budget)) {
       if(!isNumber(comparableMonthly))pending.push('Monthly rent and total recurring cost need verification.');
       else if (comparableMonthly >= p.budget) violations.push(`Known monthly amount is not below ${money(p.budget)}.`);

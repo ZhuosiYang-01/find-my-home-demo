@@ -88,3 +88,6 @@ input[type=date]{border:1px solid #beb9a8;border-radius:4px;background:var(--lig
 .map-only .brief-bar>.brief-edit{flex:0 0 auto}
 .map-only .map-frame{height:calc(100dvh - 270px);min-height:330px}
 }
+
+/* Official website verification progress. */
+#search-progress{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}#search-progress-text{flex:1;min-width:0;overflow-wrap:anywhere}#cancel-verification{flex-shrink:0;padding:4px 0}.verification-failures{margin:12px 0 18px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:14px}.verification-failures summary{cursor:pointer;color:var(--brick)}.verification-failures ul{margin:10px 0 0;padding-left:22px;overflow-wrap:anywhere}.verification-failures li+li{margin-top:6px}

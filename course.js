@@ -1,4 +1,4 @@
-import {evaluate,defaultDestination} from './engine.js?v=941e9ab30ac5';
+import {evaluate,defaultDestination} from './engine.js?v=872c75aa2281';
 export function courseInventory(snapshot,destination=defaultDestination){
   const sameDestination=destination.coordinates.join(',')===snapshot.destination?.coordinates.join(',');
   return (snapshot.buildings||[]).flatMap(building=>{
